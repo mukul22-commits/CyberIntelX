@@ -32,3 +32,42 @@ PRAGMA table_info(intelligence_data)
 # OS
 Thumbs.db
 .DS_Store
+
+# Android / Kotlin
+*.apk
+*.aab
+.gradle/
+build/
+local.properties
+*.hprof
+
+# Frontend (future React)
+node_modules/
+dist/
+
+# Python build
+*.egg-info/
+dist/
+build/
+
+# Testing / Coverage
+coverage/
+htmlcov/
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Neo4j
+neo4j/
+
+# File uploads
+uploads/
+staticfiles/
+
+# Logs
+*.log
