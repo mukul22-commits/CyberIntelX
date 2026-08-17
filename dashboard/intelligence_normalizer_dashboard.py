@@ -5,13 +5,12 @@ import pandas as pd
 from processing.intelligence_normalizer import (
     classify_article
 )
+from ui_components import page_header, data_table
 
 
 def intelligence_normalizer_dashboard():
 
-    st.title(
-        "🧠 Intelligence Normalization Center"
-    )
+    page_header("Intelligence Normalization Center", subtitle="Normalize and classify raw intelligence articles.", icon="🧠")
 
     conn = sqlite3.connect(
         "database/cybercrime.db"
@@ -49,7 +48,4 @@ def intelligence_normalizer_dashboard():
 
         })
 
-    st.dataframe(
-        pd.DataFrame(results),
-        width="stretch"
-    )
+    data_table(pd.DataFrame(results))

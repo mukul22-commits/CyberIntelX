@@ -1,69 +1,36 @@
 import streamlit as st
 
-from processing.entity_resolution import (
-    resolve_entities
-)
+from processing.entity_resolution import resolve_entities
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def entity_resolution_dashboard():
-
-    st.title(
-        "🧠 Entity Resolution Center"
-    )
+    page_header("Entity Resolution Center", subtitle="Identify linked entities across complaint cases.", icon="🧠")
 
     df = resolve_entities()
 
     if df.empty:
-
-        st.warning(
-            "No linked entities found."
-        )
-
+        st.warning("No linked entities found.")
         return
 
-    c1, c2 = st.columns(2)
-
-    c1.metric(
-        "Unique Entities",
-        len(df)
-    )
-
-    c2.metric(
-        "Most Linked Cases",
-        df["linked_cases"].max()
-    )
+    kpi_row([
+        {"label": "Unique Entities", "value": len(df), "tone": "info"},
+        {"label": "Most Linked Cases", "value": df["linked_cases"].max(), "tone": "purple"},
+    ], cols=2)
 
     st.markdown("---")
 
-    st.subheader(
-        "Linked Entities"
-    )
+    section_header("Linked Entities", icon="🧠")
 
-    st.dataframe(
-        df.sort_values(
-            "linked_cases",
-            ascending=False
-        ),
-        width="stretch"
-    )
+    data_table(df.sort_values("linked_cases", ascending=False))
 
     st.markdown("---")
 
-    st.subheader(
-        "Potential Fraud Rings"
-    )
+    section_header("Potential Fraud Rings", icon="🕸️")
 
-    fraud_rings = df[
-        df["linked_cases"] >= 2
-    ]
+    fraud_rings = df[df["linked_cases"] >= 2]
 
-    st.dataframe(
-        fraud_rings,
-        width="stretch"
-    )
+    data_table(fraud_rings)
 
     if len(fraud_rings) > 0:
-
-        st.error(
-            f"{len(fraud_rings)} suspicious entities detected."
-        )
+        st.error(f"{len(fraud_rings)} suspicious entities detected.")

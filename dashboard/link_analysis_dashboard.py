@@ -5,13 +5,12 @@ import matplotlib.pyplot as plt
 from processing.graph_builder import (
     build_graph
 )
+from ui_components import page_header
 
 
 def link_analysis_dashboard():
 
-    st.title(
-        "🔗 Link Analysis Graph"
-    )
+    page_header("Link Analysis Graph", subtitle="Visualize relationships between entities in the network.", icon="🔗")
 
     G = build_graph()
 

@@ -2,6 +2,8 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import section_header, data_table
+
 
 def incident_board():
 
@@ -21,11 +23,6 @@ def incident_board():
 
     conn.close()
 
-    st.subheader(
-        "🚨 Active Incident Board"
-    )
+    section_header("Active Incident Board", icon="🚨")
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

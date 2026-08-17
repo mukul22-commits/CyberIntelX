@@ -2,12 +2,12 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import section_header, data_table
+
 
 def live_threat_feed():
 
-    st.subheader(
-        "🌍 Live Threat Intelligence Feed"
-    )
+    section_header("Live Threat Intelligence Feed", icon="🌍")
 
     try:
 
@@ -30,10 +30,7 @@ def live_threat_feed():
 
         conn.close()
 
-        st.dataframe(
-            df,
-            width="stretch"
-        )
+        data_table(df)
 
     except Exception:
 

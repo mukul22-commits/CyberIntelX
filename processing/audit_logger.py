@@ -2,15 +2,10 @@ import sqlite3
 from datetime import datetime
 
 
-def log_action(
-    username,
-    action,
-    details=""
-):
+def log_action(username, action, details=""):
+    """Log an audit action to the audit database."""
 
-    conn = sqlite3.connect(
-        "database/audit.db"
-    )
+    conn = sqlite3.connect("database/audit.db")
 
     cursor = conn.cursor()
 
@@ -32,9 +27,7 @@ def log_action(
         )
         """,
         (
-            datetime.now().strftime(
-                "%Y-%m-%d %H:%M:%S"
-            ),
+            datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             username,
             action,
             details

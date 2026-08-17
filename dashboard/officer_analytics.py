@@ -3,10 +3,12 @@ import pandas as pd
 import sqlite3
 import plotly.express as px
 
+from ui_components import page_header, kpi_row, chart
+
 
 def officer_analytics():
 
-    st.title("👮 Officer Analytics")
+    page_header("Officer Analytics", subtitle="Analyze officer workload, priorities, and case status distribution.", icon="👮")
 
     conn = sqlite3.connect(
         "database/complaints.db"
@@ -44,27 +46,12 @@ def officer_analytics():
         ]
     )
 
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric(
-        "Officers",
-        total_officers
-    )
-
-    c2.metric(
-        "Assigned Cases",
-        total_cases
-    )
-
-    c3.metric(
-        "Critical Cases",
-        critical_cases
-    )
-
-    c4.metric(
-        "Resolved Cases",
-        resolved_cases
-    )
+    kpi_row([
+        {"label": "Officers", "value": total_officers, "tone": "info"},
+        {"label": "Assigned Cases", "value": total_cases, "tone": "info"},
+        {"label": "Critical Cases", "value": critical_cases, "tone": "danger"},
+        {"label": "Resolved Cases", "value": resolved_cases, "tone": "success"},
+    ])
 
     st.markdown("---")
 
@@ -88,10 +75,7 @@ def officer_analytics():
             title="Officer Workload"
         )
 
-        st.plotly_chart(
-            fig,
-            width="stretch"
-        )
+        chart(fig)
 
     priority_df = (
         complaints["priority"]
@@ -111,10 +95,7 @@ def officer_analytics():
         title="Priority Distribution"
     )
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)
 
     status_df = (
         complaints["status"]
@@ -134,7 +115,4 @@ def officer_analytics():
         title="Case Status Distribution"
     )
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)

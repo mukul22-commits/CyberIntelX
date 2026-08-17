@@ -3,13 +3,12 @@ import streamlit as st
 from processing.investigation_confidence import (
     calculate_confidence
 )
+from ui_components import page_header, data_table
 
 
 def investigation_confidence_dashboard():
 
-    st.title(
-        "🎯 Investigation Confidence Engine"
-    )
+    page_header("Investigation Confidence Engine", subtitle="Assess the confidence level of an active investigation.", icon="🎯")
 
     risk_score = st.slider(
         "Risk Score",
@@ -44,7 +43,4 @@ def investigation_confidence_dashboard():
             verification_matches
         )
 
-        st.dataframe(
-            result,
-            width="stretch"
-        )
+        data_table(result)

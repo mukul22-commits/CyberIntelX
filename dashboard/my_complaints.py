@@ -2,12 +2,12 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import section_header, data_table
+
 
 def my_complaints():
 
-    st.subheader(
-        "My Complaints"
-    )
+    section_header("My Complaints")
 
     username = st.session_state.get(
         "username"
@@ -45,7 +45,4 @@ def my_complaints():
 
     else:
 
-        st.dataframe(
-            df,
-            width="stretch"
-        )
+        data_table(df)

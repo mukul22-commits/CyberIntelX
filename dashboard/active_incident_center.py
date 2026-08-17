@@ -1,68 +1,30 @@
 import streamlit as st
 
-from processing.active_incidents import (
-    get_active_incidents
-)
+from processing.active_incidents import get_active_incidents
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def active_incident_center():
-
-    st.title(
-        "🚨 Active Incident Center"
-    )
+    page_header("Active Incident Center", subtitle="Real-time view of active cyber crime incidents.", icon="🚨")
 
     df = get_active_incidents()
 
     if df.empty:
-
-        st.warning(
-            "No incident data found."
-        )
-
+        st.warning("No incident data found.")
         return
 
-    critical = len(
-        df[
-            df["severity"] == "Critical"
-        ]
-    )
+    critical = len(df[df["severity"] == "Critical"])
+    high = len(df[df["severity"] == "High"])
+    medium = len(df[df["severity"] == "Medium"])
 
-    high = len(
-        df[
-            df["severity"] == "High"
-        ]
-    )
-
-    medium = len(
-        df[
-            df["severity"] == "Medium"
-        ]
-    )
-
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric(
-        "Critical",
-        critical
-    )
-
-    c2.metric(
-        "High",
-        high
-    )
-
-    c3.metric(
-        "Medium",
-        medium
-    )
+    kpi_row([
+        {"label": "Critical", "value": critical, "tone": "danger"},
+        {"label": "High", "value": high, "tone": "warn"},
+        {"label": "Medium", "value": medium, "tone": "info"},
+    ], cols=3)
 
     st.markdown("---")
 
-    st.subheader(
-        "Active Incidents"
-    )
+    section_header("Active Incidents", icon="🚨")
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

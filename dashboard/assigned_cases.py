@@ -2,22 +2,17 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import page_header, data_table
+
 
 def assigned_cases():
+    page_header("Assigned Cases", subtitle="Cases assigned to the current officer.", icon="🗂️")
 
-    st.subheader(
-        "Assigned Cases"
-    )
-
-    username = st.session_state.get(
-        "username"
-    )
+    username = st.session_state.get("username")
 
     officer_name = username.split("_")[0]
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     df = pd.read_sql(
         """
@@ -43,14 +38,6 @@ def assigned_cases():
     conn.close()
 
     if len(df) == 0:
-
-        st.info(
-            "No assigned cases."
-        )
-
+        st.info("No assigned cases.")
     else:
-
-        st.dataframe(
-            df,
-            width="stretch"
-        )
+        data_table(df)

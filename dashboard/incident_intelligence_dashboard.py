@@ -3,13 +3,12 @@ import streamlit as st
 from processing.incident_intelligence import (
     build_incident_intelligence
 )
+from ui_components import page_header, kpi_row, data_table
 
 
 def incident_intelligence_dashboard():
 
-    st.title(
-        "🧠 Incident Intelligence Center"
-    )
+    page_header("Incident Intelligence Center", subtitle="Track and prioritize incident intelligence across sources.", icon="🧠")
 
     df = build_incident_intelligence()
 
@@ -45,31 +44,13 @@ def incident_intelligence_dashboard():
         ]
     )
 
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric(
-        "Critical",
-        critical
-    )
-
-    c2.metric(
-        "High",
-        high
-    )
-
-    c3.metric(
-        "Medium",
-        medium
-    )
-
-    c4.metric(
-        "Low",
-        low
-    )
+    kpi_row([
+        {"label": "Critical", "value": critical, "tone": "danger"},
+        {"label": "High", "value": high, "tone": "warn"},
+        {"label": "Medium", "value": medium, "tone": "info"},
+        {"label": "Low", "value": low, "tone": "success"},
+    ])
 
     st.markdown("---")
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

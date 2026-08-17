@@ -3,13 +3,12 @@ import streamlit as st
 from processing.intelligence_correlation_engine import (
     correlate
 )
+from ui_components import page_header, data_table
 
 
 def intelligence_correlation_dashboard():
 
-    st.title(
-        "🔗 Intelligence Correlation Center"
-    )
+    page_header("Intelligence Correlation Center", subtitle="Correlate IOCs, domains, and IPs across intelligence sources.", icon="🔗")
 
     ioc = st.text_input(
         "IOC / Domain / IP"
@@ -19,7 +18,4 @@ def intelligence_correlation_dashboard():
         "Correlate"
     ):
 
-        st.dataframe(
-            correlate(ioc),
-            width="stretch"
-        )
+        data_table(correlate(ioc))

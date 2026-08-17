@@ -3,15 +3,11 @@ import pandas as pd
 
 
 def analyze_attack_surface():
+    """Analyze the attack surface grouped by complaint category."""
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
-    df = pd.read_sql(
-        "SELECT category,risk_score FROM complaints",
-        conn
-    )
+    df = pd.read_sql("SELECT category,risk_score FROM complaints", conn)
 
     conn.close()
 
@@ -33,7 +29,4 @@ def analyze_attack_surface():
         * attack_surface["avg_risk"]
     ).round(2)
 
-    return attack_surface.sort_values(
-        "exposure_score",
-        ascending=False
-    )
+    return attack_surface.sort_values("exposure_score", ascending=False)

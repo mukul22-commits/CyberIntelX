@@ -2,6 +2,7 @@ import pandas as pd
 
 
 def generate_report():
+    """Generate a static executive intelligence report."""
 
     report = """
 EXECUTIVE INTELLIGENCE REPORT

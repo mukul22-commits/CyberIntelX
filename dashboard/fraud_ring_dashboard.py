@@ -3,13 +3,12 @@ import streamlit as st
 from processing.fraud_ring_detector import (
     detect_fraud_rings
 )
+from ui_components import page_header, kpi_row, data_table
 
 
 def fraud_ring_dashboard():
 
-    st.title(
-        "🚨 Fraud Ring Intelligence"
-    )
+    page_header("Fraud Ring Intelligence", subtitle="Detect and review suspected fraud rings.", icon="🚨")
 
     rings = detect_fraud_rings()
 
@@ -21,12 +20,8 @@ def fraud_ring_dashboard():
 
         return
 
-    st.metric(
-        "Detected Fraud Rings",
-        len(rings)
-    )
+    kpi_row([
+        {"label": "Detected Fraud Rings", "value": len(rings), "tone": "danger"},
+    ])
 
-    st.dataframe(
-        rings,
-        width="stretch"
-    )
+    data_table(rings)

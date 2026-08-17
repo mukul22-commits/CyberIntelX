@@ -2,21 +2,14 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 
+from ui_components import page_header, section_header, data_table
 
 def track_complaint():
+    page_header("My Complaints", icon="📋")
 
-    st.title(
-        "📋 My Complaints"
-    )
+    username = st.session_state.get("username", "")
 
-    username = st.session_state.get(
-        "username",
-        ""
-    )
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     complaints = pd.read_sql(
         """
@@ -39,28 +32,16 @@ def track_complaint():
     conn.close()
 
     if len(complaints) == 0:
-
-        st.warning(
-            "No complaints found"
-        )
-
+        st.warning("No complaints found")
         return
 
-    st.dataframe(
-        complaints,
-        width="stretch"
-    )
+    data_table(complaints)
 
     st.markdown("---")
 
-    complaint_id = st.selectbox(
-        "View Complaint Details",
-        complaints["id"]
-    )
+    complaint_id = st.selectbox("View Complaint Details", complaints["id"])
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     details = pd.read_sql(
         """
@@ -74,28 +55,10 @@ def track_complaint():
 
     conn.close()
 
-    st.subheader(
-        f"Case #{complaint_id}"
-    )
+    section_header(f"Case #{complaint_id}")
 
-    st.write(
-        "Status:",
-        details.iloc[0]["status"]
-    )
+    st.write("Status:", details.iloc[0]["status"])
+    st.write("Assigned Officer:", details.iloc[0]["officer_name"])
+    st.write("Investigation Notes:")
 
-    st.write(
-        "Assigned Officer:",
-        details.iloc[0]["officer_name"]
-    )
-
-    st.write(
-        "Investigation Notes:"
-    )
-
-    st.info(
-        str(
-            details.iloc[0][
-                "investigation_notes"
-            ]
-        )
-    )
+    st.info(str(details.iloc[0]["investigation_notes"]))

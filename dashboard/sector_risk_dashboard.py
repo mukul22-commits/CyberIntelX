@@ -1,40 +1,20 @@
 import streamlit as st
 import plotly.express as px
 
-from processing.sector_risk_engine import (
-    calculate_sector_risk
-)
-
+from processing.sector_risk_engine import calculate_sector_risk
+from ui_components import page_header, data_table, chart
 
 def sector_risk_dashboard():
-
-    st.title(
-        "🏦 Sector Risk Center"
-    )
+    page_header("Sector Risk Center", icon="🏦")
 
     df = calculate_sector_risk()
 
     if df.empty:
-
-        st.warning(
-            "No complaint data available."
-        )
-
+        st.warning("No complaint data available.")
         return
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)
 
-    fig = px.bar(
-        df,
-        x="sector",
-        y="average_risk",
-        title="Sector Risk Analysis"
-    )
+    fig = px.bar(df, x="sector", y="average_risk", title="Sector Risk Analysis")
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)

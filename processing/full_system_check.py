@@ -5,6 +5,8 @@ from processing.fraud_ring_detector import detect_fraud_rings
 from processing.campaign_detector import detect_campaigns
 from processing.national_threat_score import calculate_national_threat
 
+"""Runs a full-system validation of all core intelligence engines."""
+
 print("\n=== FULL SYSTEM CHECK ===\n")
 
 # System Health

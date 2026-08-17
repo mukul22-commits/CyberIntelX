@@ -2,40 +2,21 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import page_header, kpi_row, data_table
 
 def threat_monitoring_dashboard():
+    page_header("National Cyber Threat Monitoring Center", icon="🌍")
 
-    st.title(
-        "🌍 National Cyber Threat Monitoring Center"
-    )
-
-    conn = sqlite3.connect(
-        "database/threat_monitoring.db"
-    )
+    conn = sqlite3.connect("database/threat_monitoring.db")
 
     try:
-
-        df = pd.read_sql(
-            "SELECT * FROM threat_feed",
-            conn
-        )
-
+        df = pd.read_sql("SELECT * FROM threat_feed", conn)
     except:
-
-        st.warning(
-            "No threat feed collected yet."
-        )
-
+        st.warning("No threat feed collected yet.")
         return
 
     conn.close()
 
-    st.metric(
-        "Threat Articles",
-        len(df)
-    )
+    kpi_row([{"label": "Threat Articles", "value": len(df)}], cols=1)
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

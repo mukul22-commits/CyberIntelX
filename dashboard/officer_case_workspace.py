@@ -10,12 +10,12 @@ from processing.case_notes import (
     update_notes
 )
 
+from ui_components import section_header
+
 
 def officer_case_workspace():
 
-    st.subheader(
-        "Investigation Workspace"
-    )
+    section_header("Investigation Workspace")
 
     conn = sqlite3.connect(
         "database/complaints.db"

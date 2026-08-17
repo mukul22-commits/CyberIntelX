@@ -2,69 +2,37 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
-from processing.national_threat_score import (
-    calculate_national_threat
-)
-
-from processing.alert_engine import (
-    generate_alerts
-)
+from processing.national_threat_score import calculate_national_threat
+from processing.alert_engine import generate_alerts
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def cyber_fusion_center():
-
-    st.title(
-        "🛡 Cyber Fusion Center"
-    )
+    page_header("Cyber Fusion Center", subtitle="Unified view of threat intelligence, alerts, and complaints.", icon="🛡")
 
     threat = calculate_national_threat()
 
-    c1, c2 = st.columns(2)
-
-    c1.metric(
-        "National Threat Score",
-        threat["score"]
-    )
-
-    c2.metric(
-        "Threat Level",
-        threat["level"]
-    )
+    kpi_row([
+        {"label": "National Threat Score", "value": threat["score"], "tone": "danger"},
+        {"label": "Threat Level", "value": threat["level"], "tone": "warn"},
+    ], cols=2)
 
     st.markdown("---")
 
-    # Alerts
-
-    st.subheader(
-        "🚨 Active Alerts"
-    )
+    section_header("Active Alerts", icon="🚨")
 
     alerts = generate_alerts()
 
     if not alerts.empty:
-
-        st.dataframe(
-            alerts.head(10),
-            width="stretch"
-        )
-
+        data_table(alerts.head(10))
     else:
-
-        st.success(
-            "No active alerts"
-        )
+        st.success("No active alerts")
 
     st.markdown("---")
 
-    # Latest Intelligence
+    section_header("Latest Threat Intelligence", icon="🌍")
 
-    st.subheader(
-        "🌍 Latest Threat Intelligence"
-    )
-
-    conn = sqlite3.connect(
-        "database/cybercrime.db"
-    )
+    conn = sqlite3.connect("database/cybercrime.db")
 
     intel = pd.read_sql(
         """
@@ -78,22 +46,13 @@ def cyber_fusion_center():
 
     conn.close()
 
-    st.dataframe(
-        intel,
-        width="stretch"
-    )
+    data_table(intel)
 
     st.markdown("---")
 
-    # Complaints
+    section_header("Recent Complaints", icon="📂")
 
-    st.subheader(
-        "📂 Recent Complaints"
-    )
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     complaints = pd.read_sql(
         """
@@ -110,7 +69,4 @@ def cyber_fusion_center():
 
     conn.close()
 
-    st.dataframe(
-        complaints,
-        width="stretch"
-    )
+    data_table(complaints)

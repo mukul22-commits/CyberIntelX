@@ -1,59 +1,40 @@
-import streamlit as st
-import pandas as pd
+"""Notification center: surfaces attention-worthy complaint states."""
 import sqlite3
+
+import pandas as pd
+import streamlit as st
+
+DB_PATH = "database/complaints.db"
 
 
 def notification_center():
-
-    st.subheader(
-        "🔔 Notification Center"
-    )
+    """Render summary notifications from the complaints database."""
+    st.subheader("🔔 Notification Center")
 
     try:
-
-        conn = sqlite3.connect(
-            "database/complaints.db"
-        )
-
-        complaints = pd.read_sql(
-            "SELECT * FROM complaints",
-            conn
-        )
-
+        conn = sqlite3.connect(DB_PATH)
+        complaints = pd.read_sql("SELECT * FROM complaints", conn)
         conn.close()
+    except Exception as exc:
+        st.error(f"Notification Error: {exc}")
+        return
 
-        critical = complaints[
-            complaints["risk_score"] >= 90
-        ]
+    if complaints.empty:
+        st.caption("No complaints registered yet.")
+        return
 
-        if len(critical) > 0:
+    critical = complaints[complaints["risk_score"] >= 90]
+    high = complaints[(complaints["risk_score"] >= 70) & (complaints["risk_score"] < 90)]
+    pending = complaints[complaints["status"] == "Pending"]
+    resolved = complaints[complaints["status"] == "Resolved"]
 
-            st.error(
-                f"🔴 {len(critical)} Critical Complaint(s) Need Immediate Attention"
-            )
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("🔴 Critical", len(critical), help="Risk score ≥ 90")
+    c2.metric("🟠 High Risk", len(high), help="Risk score 70–89")
+    c3.metric("🟡 Pending", len(pending))
+    c4.metric("🟢 Resolved", len(resolved))
 
-        pending = complaints[
-            complaints["status"] == "Pending"
-        ]
-
-        if len(pending) > 0:
-
-            st.warning(
-                f"🟡 {len(pending)} Complaint(s) Awaiting Investigation"
-            )
-
-        resolved = complaints[
-            complaints["status"] == "Resolved"
-        ]
-
-        if len(resolved) > 0:
-
-            st.success(
-                f"🟢 {len(resolved)} Complaint(s) Resolved"
-            )
-
-    except Exception as e:
-
-        st.error(
-            f"Notification Error: {e}"
-        )
+    if len(critical) > 0:
+        st.error(f"🔴 {len(critical)} critical complaint(s) need immediate attention.")
+    if len(pending) > 0:
+        st.warning(f"🟡 {len(pending)} complaint(s) awaiting investigation.")

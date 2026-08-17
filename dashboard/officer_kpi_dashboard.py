@@ -2,12 +2,12 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 
+from ui_components import page_header, kpi_row
+
 
 def officer_kpi_dashboard():
 
-    st.title(
-        "📊 Officer KPI Dashboard"
-    )
+    page_header("Officer KPI Dashboard", subtitle="Track officer performance metrics and case outcomes.", icon="📊")
 
     conn = sqlite3.connect(
         "database/complaints.db"
@@ -39,24 +39,9 @@ def officer_kpi_dashboard():
 
     active = total - resolved - closed
 
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric(
-        "Total Cases",
-        total
-    )
-
-    c2.metric(
-        "Active Cases",
-        active
-    )
-
-    c3.metric(
-        "Resolved",
-        resolved
-    )
-
-    c4.metric(
-        "Closed",
-        closed
-    )
+    kpi_row([
+        {"label": "Total Cases", "value": total, "tone": "info"},
+        {"label": "Active Cases", "value": active, "tone": "warn"},
+        {"label": "Resolved", "value": resolved, "tone": "success"},
+        {"label": "Closed", "value": closed, "tone": "info"},
+    ])

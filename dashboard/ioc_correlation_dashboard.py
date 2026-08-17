@@ -3,13 +3,12 @@ import streamlit as st
 from processing.ioc_correlation import (
     correlate_iocs
 )
+from ui_components import page_header, data_table
 
 
 def ioc_correlation_dashboard():
 
-    st.title(
-        "🔗 IOC Correlation Center"
-    )
+    page_header("IOC Correlation Center", subtitle="Correlate indicators of compromise across intelligence sources.", icon="🔗")
 
     df = correlate_iocs()
 
@@ -21,7 +20,4 @@ def ioc_correlation_dashboard():
 
         return
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

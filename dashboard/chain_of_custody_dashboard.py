@@ -2,19 +2,15 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 
+from ui_components import page_header, section_header, data_table
+
 
 def chain_of_custody_dashboard():
+    page_header("Chain Of Custody", subtitle="Secure custody trail for digital evidence.", icon="🔒")
 
-    st.title(
-        "🔒 Chain Of Custody"
-    )
-
-    conn = sqlite3.connect(
-        "database/chain_of_custody.db"
-    )
+    conn = sqlite3.connect("database/chain_of_custody.db")
 
     try:
-
         df = pd.read_sql(
             """
             SELECT
@@ -29,20 +25,13 @@ def chain_of_custody_dashboard():
         )
 
         if len(df) == 0:
-
-            st.warning(
-                "No custody records found"
-            )
-
+            st.warning("No custody records found")
         else:
+            section_header("Custody Log", icon="🔒")
 
-            st.dataframe(
-                df,
-                width="stretch"
-            )
+            data_table(df)
 
     except Exception as e:
-
         st.error(str(e))
 
     conn.close()

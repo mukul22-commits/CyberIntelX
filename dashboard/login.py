@@ -1,43 +1,57 @@
+"""Authentication page: login or victim registration."""
 import streamlit as st
 
 from processing.login_manager import login_user
-from dashboard.victim_registration import victim_registration
+
 
 def login_page():
+    """Render the login / registration gate for the platform."""
+    _, col, _ = st.columns([1, 1.4, 1])
 
-    st.title("🛡 Cyber Intelligence Command Center")
-
-    menu = st.radio(
-        "Select",
-        ["Login", "Register as Victim"]
-    )
-
-    if menu == "Register as Victim":
-        victim_registration()
-        return
-
-    username = st.text_input("Username")
-
-    password = st.text_input(
-        "Password",
-        type="password"
-    )
-
-    if st.button("Login"):
-
-        role = login_user(
-            username,
-            password
+    with col:
+        st.markdown(
+            """
+            <div class="ui-login-card">
+                <div class="ui-login-icon">🛡️</div>
+                <div class="ui-login-title">Cyber Intelligence Command Center</div>
+                <div class="ui-login-subtitle">
+                    Cyber Crime Intelligence &amp; Investigation Platform
+                </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-        if role:
+        menu = st.radio(
+            "Select",
+            ["Login", "Register as Victim"],
+            horizontal=True,
+            label_visibility="collapsed",
+        )
 
-            st.session_state["logged_in"] = True
-            st.session_state["username"] = username
-            st.session_state["role"] = role
+        if menu == "Register as Victim":
+            from dashboard.victim_registration import victim_registration
 
-            st.rerun()
-
+            victim_registration()
         else:
+            username = st.text_input(
+                "Username", placeholder="Enter your username", autocomplete="username"
+            )
+            password = st.text_input(
+                "Password", type="password", placeholder="Enter your password", autocomplete="current-password"
+            )
 
-            st.error("Invalid Credentials")
+            if st.button("Login", width="stretch"):
+                if not username or not password:
+                    st.error("Please enter both username and password.")
+                else:
+                    role = login_user(username, password)
+                    if role:
+                        st.session_state["logged_in"] = True
+                        st.session_state["username"] = username
+                        st.session_state["role"] = role
+                        st.session_state.pop("page", None)
+                        st.rerun()
+                    else:
+                        st.error("Invalid credentials. Please try again.")
+
+        st.markdown("</div>", unsafe_allow_html=True)

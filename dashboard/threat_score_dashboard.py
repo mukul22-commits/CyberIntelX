@@ -1,51 +1,24 @@
 import streamlit as st
 
-from processing.threat_score_v2 import (
-    calculate_threat_scores
-)
-
+from processing.threat_score_v2 import calculate_threat_scores
+from ui_components import page_header, kpi_row, data_table
 
 def threat_score_dashboard():
-
-    st.title(
-        "🎯 Threat Score Center"
-    )
+    page_header("Threat Score Center", icon="🎯")
 
     df = calculate_threat_scores()
 
     if df.empty:
-
-        st.warning(
-            "No threat data available."
-        )
-
+        st.warning("No threat data available.")
         return
 
-    critical = len(
-        df[
-            df["risk"] == "Critical"
-        ]
-    )
+    critical = len(df[df["risk"] == "Critical"])
 
-    high = len(
-        df[
-            df["risk"] == "High"
-        ]
-    )
+    high = len(df[df["risk"] == "High"])
 
-    c1, c2 = st.columns(2)
+    kpi_row([
+        {"label": "Critical Threats", "value": critical, "tone": "danger"},
+        {"label": "High Threats", "value": high, "tone": "warn"},
+    ], cols=2)
 
-    c1.metric(
-        "Critical Threats",
-        critical
-    )
-
-    c2.metric(
-        "High Threats",
-        high
-    )
-
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

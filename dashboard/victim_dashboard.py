@@ -2,18 +2,14 @@ import streamlit as st
 import pandas as pd
 import sqlite3
 
+from ui_components import page_header, section_header, data_table
 
 def victim_dashboard():
+    page_header("Victim Dashboard", icon="👤")
 
-    st.title("👤 Victim Dashboard")
+    username = st.session_state.get("username")
 
-    username = st.session_state.get(
-        "username"
-    )
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     complaints = pd.read_sql(
         """
@@ -36,32 +32,18 @@ def victim_dashboard():
     conn.close()
 
     if len(complaints) == 0:
-
-        st.warning(
-            "No complaints submitted yet"
-        )
-
+        st.warning("No complaints submitted yet")
         return
 
-    st.subheader(
-        "My Complaints"
-    )
+    section_header("My Complaints")
 
-    st.dataframe(
-        complaints,
-        width="stretch"
-    )
+    data_table(complaints)
 
     st.markdown("---")
 
-    complaint_id = st.selectbox(
-        "View Complaint",
-        complaints["id"]
-    )
+    complaint_id = st.selectbox("View Complaint", complaints["id"])
 
-    selected = complaints[
-        complaints["id"] == complaint_id
-    ].iloc[0]
+    selected = complaints[complaints["id"] == complaint_id].iloc[0]
 
     st.info(
         f"""

@@ -1,11 +1,11 @@
 import streamlit as st
 
+from ui_components import section_header
+
 
 def navigation_hub():
 
-    st.subheader(
-        "⚡ Operations Center"
-    )
+    section_header("Operations Center", icon="⚡")
 
     c1, c2, c3, c4 = st.columns(4)
 

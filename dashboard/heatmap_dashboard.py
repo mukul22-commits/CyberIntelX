@@ -3,10 +3,12 @@ import pandas as pd
 import sqlite3
 import plotly.express as px
 
+from ui_components import page_header, section_header, data_table, chart
+
 
 def heatmap_dashboard():
 
-    st.title("🗺️ Cyber Crime Heatmap")
+    page_header("Cyber Crime Heatmap", subtitle="Geographic distribution of reported cyber crimes.", icon="🗺️")
 
     conn = sqlite3.connect(
         "database/complaints.db"
@@ -38,9 +40,7 @@ def heatmap_dashboard():
         "Complaints"
     ]
 
-    st.subheader(
-        "State Wise Complaint Distribution"
-    )
+    section_header("State Wise Complaint Distribution")
 
     fig = px.bar(
         state_df,
@@ -49,16 +49,8 @@ def heatmap_dashboard():
         title="Cyber Crime Complaints by State"
     )
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)
 
-    st.subheader(
-        "Top Affected States"
-    )
+    section_header("Top Affected States")
 
-    st.dataframe(
-        state_df,
-        width="stretch"
-    )
+    data_table(state_df)

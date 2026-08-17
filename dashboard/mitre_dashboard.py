@@ -5,13 +5,12 @@ import pandas as pd
 from processing.mitre_mapper import (
     map_to_mitre
 )
+from ui_components import page_header, data_table
 
 
 def mitre_dashboard():
 
-    st.title(
-        "🎯 MITRE ATT&CK Intelligence"
-    )
+    page_header("MITRE ATT&CK Intelligence", subtitle="Map complaints to MITRE ATT&CK techniques and tactics.", icon="🎯")
 
     conn = sqlite3.connect(
         "database/complaints.db"
@@ -76,7 +75,4 @@ def mitre_dashboard():
         results
     )
 
-    st.dataframe(
-        result_df,
-        width="stretch"
-    )
+    data_table(result_df)

@@ -1,42 +1,27 @@
 import streamlit as st
 
-from processing.alert_engine import (
-    generate_alerts
-)
+from processing.alert_engine import generate_alerts
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def alert_engine_dashboard():
-
-    st.title(
-        "🚨 Alert Center"
-    )
+    page_header("Alert Engine", subtitle="Automated alert generation and monitoring.", icon="🚨")
 
     alerts = generate_alerts()
 
     if alerts.empty:
-
-        st.success(
-            "No active alerts."
-        )
-
+        st.success("No active alerts.")
         return
 
-    st.metric(
-        "Active Alerts",
-        len(alerts)
-    )
+    kpi_row([
+        {"label": "Active Alerts", "value": len(alerts), "tone": "info"},
+    ], cols=1)
 
-    st.dataframe(
-        alerts,
-        width="stretch"
-    )
+    section_header("Alert Feed", icon="🚨")
 
-    critical = alerts[
-        alerts["severity"] == "Critical"
-    ]
+    data_table(alerts)
+
+    critical = alerts[alerts["severity"] == "Critical"]
 
     if not critical.empty:
-
-        st.error(
-            f"{len(critical)} Critical Alerts"
-        )
+        st.error(f"{len(critical)} Critical Alerts")

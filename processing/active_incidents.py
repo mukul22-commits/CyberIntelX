@@ -3,15 +3,11 @@ import pandas as pd
 
 
 def get_active_incidents():
+    """Return active incidents with severity levels based on risk score."""
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
-    complaints = pd.read_sql(
-        "SELECT * FROM complaints",
-        conn
-    )
+    complaints = pd.read_sql("SELECT * FROM complaints", conn)
 
     conn.close()
 
@@ -23,21 +19,10 @@ def get_active_incidents():
 
     incidents["severity"] = "Low"
 
-    incidents.loc[
-        incidents["risk_score"] >= 80,
-        "severity"
-    ] = "Critical"
+    incidents.loc[incidents["risk_score"] >= 80, "severity"] = "Critical"
 
-    incidents.loc[
-        (incidents["risk_score"] >= 60) &
-        (incidents["risk_score"] < 80),
-        "severity"
-    ] = "High"
+    incidents.loc[(incidents["risk_score"] >= 60) & (incidents["risk_score"] < 80), "severity"] = "High"
 
-    incidents.loc[
-        (incidents["risk_score"] >= 40) &
-        (incidents["risk_score"] < 60),
-        "severity"
-    ] = "Medium"
+    incidents.loc[(incidents["risk_score"] >= 40) & (incidents["risk_score"] < 60), "severity"] = "Medium"
 
     return incidents

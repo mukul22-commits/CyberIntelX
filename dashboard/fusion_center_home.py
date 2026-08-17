@@ -1,542 +1,175 @@
-import streamlit as st
+"""Cyber Crime Fusion Center — national command home page."""
 import sqlite3
+
 import pandas as pd
 import plotly.express as px
+import streamlit as st
 
-from threat_ticker import threat_ticker
-
-from threat_matrix import threat_matrix
-
+from executive_brief import executive_brief
+from incident_board import incident_board
 from live_threat_feed import live_threat_feed
-
 from navigation_hub import navigation_hub
-
-from executive_brief import (
-    executive_brief
+from threat_matrix import threat_matrix
+from threat_ticker import threat_ticker
+from ui_components import (
+    chart,
+    data_table,
+    empty_state,
+    footer,
+    kpi_row,
+    page_header,
+    section_header,
+    status_banner,
 )
 
-from incident_board import (
-    incident_board
-)
+DB_PATH = "database/complaints.db"
 
-from officer_workload_dashboard import (
-    officer_workload_dashboard
-)
 
+def _load_complaints():
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        return pd.read_sql("SELECT * FROM complaints", conn)
+    finally:
+        conn.close()
+
+
+def _risk_columns(df):
+    return [c for c in [
+        "id", "name", "category", "state", "risk_score", "status", "officer_name"
+    ] if c in df.columns]
 
 
 def fusion_center_home():
-
-
-    st.title(
-        "🛡️ CYBER CRIME FUSION CENTER"
+    """Render the Fusion Center home dashboard."""
+    page_header(
+        "Cyber Crime Fusion Center",
+        "National Cyber Intelligence & Investigation Command Center",
+        icon="🛡️",
     )
-
-
-    st.caption(
-        "National Cyber Intelligence & Investigation Command Center"
-    )
-
 
     threat_ticker()
-
-
     st.markdown("---")
-
-
     navigation_hub()
-
-
     st.markdown("---")
 
-
-
-    # =====================================
-    # DATABASE CONNECTION
-    # =====================================
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
-
-
-    complaints = pd.read_sql(
-        "SELECT * FROM complaints",
-        conn
-    )
-
-
-    conn.close()
-
-
-
-    # =====================================
-    # KPI CALCULATIONS
-    # =====================================
+    complaints = _load_complaints()
+    if complaints.empty:
+        empty_state("No complaint data available yet.", icon="📭")
+        footer()
+        return
 
     total_cases = len(complaints)
+    critical_cases = int((complaints["risk_score"] >= 80).sum())
+    high_risk_cases = int((complaints["risk_score"] >= 60).sum())
+    pending_cases = int((complaints["status"] == "Pending").sum()) if "status" in complaints.columns else 0
+    resolved_cases = int((complaints["status"] == "Resolved").sum()) if "status" in complaints.columns else 0
+    active_incidents = total_cases - resolved_cases
 
-
-    critical_cases = len(
-        complaints[
-            complaints["risk_score"] >= 80
-        ]
-    )
-
-
-    high_risk_cases = len(
-        complaints[
-            complaints["risk_score"] >= 60
-        ]
-    )
-
-
-    pending_cases = len(
-        complaints[
-            complaints["status"] == "Pending"
-        ]
-    )
-
-
-    resolved_cases = len(
-        complaints[
-            complaints["status"] == "Resolved"
-        ]
-    )
-
-
-    active_incidents = len(
-        complaints[
-            complaints["status"] != "Resolved"
-        ]
-    )
-
-
-
-    # =====================================
-    # NATIONAL THREAT LEVEL
-    # =====================================
-
-    st.subheader(
-        "🚨 National Threat Level"
-    )
-
-
+    section_header("National Threat Level", icon="🚨")
     if critical_cases >= 20:
-
-        st.error(
-            "🔴 CRITICAL"
-        )
-
-
+        status_banner("critical", "Multiple critical cases active across jurisdictions")
     elif critical_cases >= 10:
-
-        st.warning(
-            "🟠 HIGH"
-        )
-
-
+        status_banner("high", "Elevated critical case load — increase monitoring")
     elif critical_cases >= 5:
-
-        st.info(
-            "🟡 ELEVATED"
-        )
-
-
+        status_banner("elevated", "Rising critical case count under observation")
     else:
-
-        st.success(
-            "🟢 NORMAL"
-        )
-
+        status_banner("normal", "National threat posture is normal")
 
     st.markdown("---")
 
-
-
-    # =====================================
-    # KPI CARDS
-    # =====================================
-
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-
-
-    c1.metric(
-        "Cases",
-        total_cases
+    kpi_row(
+        [
+            {"label": "Total Cases", "value": total_cases, "tone": "info"},
+            {"label": "Critical", "value": critical_cases, "tone": "danger"},
+            {"label": "High Risk", "value": high_risk_cases, "tone": "warn"},
+            {"label": "Pending", "value": pending_cases, "tone": "purple"},
+            {"label": "Resolved", "value": resolved_cases, "tone": "success"},
+            {"label": "Active", "value": active_incidents, "tone": "info"},
+        ],
+        cols=6,
     )
-
-
-    c2.metric(
-        "Critical",
-        critical_cases
-    )
-
-
-    c3.metric(
-        "High Risk",
-        high_risk_cases
-    )
-
-
-    c4.metric(
-        "Pending",
-        pending_cases
-    )
-
-
-    c5.metric(
-        "Resolved",
-        resolved_cases
-    )
-
-
-    c6.metric(
-        "Active",
-        active_incidents
-    )
-
 
     st.markdown("---")
-
-    # =====================================
-    # CASE STATUS DISTRIBUTION
-    # =====================================
 
     if "status" in complaints.columns:
+        section_header("Case Status Distribution", icon="📈")
+        status_df = complaints["status"].value_counts().reset_index()
+        status_df.columns = ["Status", "Cases"]
+        chart(px.pie(status_df, names="Status", values="Cases", hole=0.45))
 
-        st.subheader(
-            "📈 Case Status Distribution"
-        )
-
-
-        status_df = (
-            complaints["status"]
-            .value_counts()
-            .reset_index()
-        )
-
-
-        status_df.columns = [
-            "Status",
-            "Cases"
-        ]
-
-
-        fig = px.pie(
-            status_df,
-            names="Status",
-            values="Cases"
-        )
-
-
-        st.plotly_chart(
-            fig,
-            width="stretch"
-        )
-
-
-    st.markdown("---")
-
-
-
-    # =====================================
-    # COMMAND CENTER
-    # =====================================
-
-    left, right = st.columns(
-        [2, 1]
-    )
-
-
+    left, right = st.columns([2, 1])
     with left:
-
-        st.subheader(
-            "🔥 Highest Risk Cases"
-        )
-
-
-        risk_columns = [
-            col
-            for col in [
-                "id",
-                "name",
-                "category",
-                "state",
-                "risk_score",
-                "status",
-                "officer_name"
-            ]
-            if col in complaints.columns
-        ]
-
-
-        high_risk = complaints.sort_values(
-            by="risk_score",
-            ascending=False
-        )
-
-
-        st.dataframe(
-            high_risk[
-                risk_columns
-            ].head(10),
-            width="stretch"
-        )
-
-
-
+        section_header("Highest Risk Cases", icon="🔥")
+        high_risk = complaints.sort_values("risk_score", ascending=False)
+        data_table(high_risk[_risk_columns(complaints)].head(10))
     with right:
-
         threat_matrix()
 
-
-
     st.markdown("---")
 
-
-
-    # =====================================
-    # EXECUTIVE OVERVIEW
-    # =====================================
-
-    left, right = st.columns(
-        [1, 1]
-    )
-
-
+    left, right = st.columns([1, 1])
     with left:
-
-        st.subheader(
-            "📊 Quick Statistics"
-        )
-
-
+        section_header("Quick Statistics", icon="📊")
         st.info(
-            f"""
-Total Cases: {total_cases}
-
-Critical Cases: {critical_cases}
-
-High Risk Cases: {high_risk_cases}
-
-Pending Cases: {pending_cases}
-
-Resolved Cases: {resolved_cases}
-
-Active Incidents: {active_incidents}
-"""
+            f"Total Cases: {total_cases}\n"
+            f"Critical Cases: {critical_cases}\n"
+            f"High Risk Cases: {high_risk_cases}\n"
+            f"Pending Cases: {pending_cases}\n"
+            f"Resolved Cases: {resolved_cases}\n"
+            f"Active Incidents: {active_incidents}"
         )
-
-
-
     with right:
-
         if "category" in complaints.columns:
-
-            st.subheader(
-                "🎯 Top Crime Categories"
-            )
-
-
-            category_df = (
-                complaints["category"]
-                .value_counts()
-                .reset_index()
-            )
-
-
-            category_df.columns = [
-                "Category",
-                "Cases"
-            ]
-
-
-            fig = px.pie(
-                category_df.head(5),
-                names="Category",
-                values="Cases"
-            )
-
-
-            st.plotly_chart(
-                fig,
-                width="stretch"
-            )
-
-
+            section_header("Top Crime Categories", icon="🎯")
+            category_df = complaints["category"].value_counts().reset_index()
+            category_df.columns = ["Category", "Cases"]
+            chart(px.pie(category_df.head(5), names="Category", values="Cases", hole=0.45))
 
     st.markdown("---")
-
-
-
-    # =====================================
-    # STATE ANALYSIS
-    # =====================================
 
     if "state" in complaints.columns:
-
-        st.subheader(
-            "🌍 Top Affected States"
-        )
-
-
-        state_df = (
-            complaints["state"]
-            .value_counts()
-            .reset_index()
-        )
-
-
-        state_df.columns = [
-            "State",
-            "Cases"
-        ]
-
-
-        fig = px.bar(
-            state_df.head(10),
-            x="State",
-            y="Cases"
-        )
-
-
-        st.plotly_chart(
-            fig,
-            width="stretch"
-        )
-
-
+        section_header("Top Affected States", icon="🌍")
+        state_df = complaints["state"].value_counts().reset_index()
+        state_df.columns = ["State", "Cases"]
+        chart(px.bar(state_df.head(10), x="State", y="Cases"))
 
     st.markdown("---")
 
-    # =====================================
-    # CRITICAL COMMAND BOARD
-    # =====================================
-
-    st.subheader(
-        "🚨 Critical Cases Command Board"
-    )
-
-
-    critical_df = complaints[
-        complaints["risk_score"] >= 80
-    ]
-
-
-    critical_columns = [
-        col
-        for col in [
-            "id",
-            "name",
-            "category",
-            "state",
-            "risk_score",
-            "status",
-            "officer_name"
-        ]
-        if col in critical_df.columns
-    ]
-
-
-    st.dataframe(
-        critical_df[
-            critical_columns
-        ].head(20),
-        width="stretch"
-    )
-
+    section_header("Critical Cases Command Board", icon="🚨")
+    critical_df = complaints[complaints["risk_score"] >= 80]
+    if critical_df.empty:
+        empty_state("No critical cases at this time", icon="✅")
+    else:
+        data_table(critical_df[_risk_columns(complaints)].head(20))
 
     st.markdown("---")
 
-
-
-    # =====================================
-    # RECENT INCIDENT QUEUE
-    # =====================================
-
-    st.subheader(
-        "📂 Recent Incident Queue"
-    )
-
-
-    recent_columns = [
-        col
-        for col in [
-            "id",
-            "name",
-            "category",
-            "state",
-            "risk_score",
-            "status"
-        ]
-        if col in complaints.columns
-    ]
-
-
-    st.dataframe(
-        complaints.sort_values(
-            by="id",
-            ascending=False
-        )[
-            recent_columns
-        ].head(15),
-        width="stretch"
-    )
-
+    section_header("Recent Incident Queue", icon="📂")
+    recent_columns = [c for c in ["id", "name", "category", "state", "risk_score", "status"] if c in complaints.columns]
+    data_table(complaints.sort_values("id", ascending=False)[recent_columns].head(15))
 
     st.markdown("---")
 
-
-
-    # =====================================
-    # EXECUTIVE INTELLIGENCE SUMMARY
-    # =====================================
-
-    st.subheader(
-        "🧠 Executive Intelligence Summary"
-    )
-
-
+    section_header("Executive Intelligence Summary", icon="🧠")
     st.info(
-        f"""
-Total Cases: {total_cases}
-
-Critical Cases: {critical_cases}
-
-High Risk Cases: {high_risk_cases}
-
-Pending Cases: {pending_cases}
-
-Resolved Cases: {resolved_cases}
-
-Active Incidents: {active_incidents}
-"""
+        f"Total Cases: {total_cases}\n"
+        f"Critical Cases: {critical_cases}\n"
+        f"High Risk Cases: {high_risk_cases}\n"
+        f"Pending Cases: {pending_cases}\n"
+        f"Resolved Cases: {resolved_cases}\n"
+        f"Active Incidents: {active_incidents}"
     )
 
-
     st.markdown("---")
-
-
-
-    # =====================================
-    # LIVE THREAT FEED
-    # =====================================
 
     live_threat_feed()
 
     st.markdown("---")
 
-    left, right = st.columns(
-        [2, 1]
-    )
-
+    left, right = st.columns([2, 1])
     with left:
-
         incident_board()
-
     with right:
-
         executive_brief()
 
-    st.markdown("---")
+    footer()

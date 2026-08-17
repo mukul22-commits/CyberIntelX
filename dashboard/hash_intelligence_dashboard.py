@@ -3,13 +3,12 @@ import streamlit as st
 from processing.hash_intelligence import (
     analyze_hash
 )
+from ui_components import page_header, data_table
 
 
 def hash_intelligence_dashboard():
 
-    st.title(
-        "🦠 Hash Intelligence Center"
-    )
+    page_header("Hash Intelligence Center", subtitle="Analyze file hashes for malware and threat reputation.", icon="🦠")
 
     file_hash = st.text_input(
         "Enter MD5/SHA1/SHA256"
@@ -23,7 +22,4 @@ def hash_intelligence_dashboard():
             file_hash
         )
 
-        st.dataframe(
-            results,
-            width="stretch"
-        )
+        data_table(results)

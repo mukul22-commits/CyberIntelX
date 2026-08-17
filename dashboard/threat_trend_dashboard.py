@@ -1,45 +1,22 @@
 import streamlit as st
 import plotly.express as px
 
-from processing.threat_trend_engine import (
-    build_trend
-)
-
+from processing.threat_trend_engine import build_trend
+from ui_components import page_header, kpi_row, data_table, chart
 
 def threat_trend_dashboard():
-
-    st.title(
-        "📈 Threat Trend Center"
-    )
+    page_header("Threat Trend Center", icon="📈")
 
     df = build_trend()
 
     if df.empty:
-
-        st.warning(
-            "No threat intelligence data found."
-        )
-
+        st.warning("No threat intelligence data found.")
         return
 
-    st.metric(
-        "Total Sources",
-        len(df)
-    )
+    kpi_row([{"label": "Total Sources", "value": len(df)}], cols=1)
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)
 
-    fig = px.bar(
-        df,
-        x="source",
-        y="count",
-        title="Threat Feed Distribution"
-    )
+    fig = px.bar(df, x="source", y="count", title="Threat Feed Distribution")
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)

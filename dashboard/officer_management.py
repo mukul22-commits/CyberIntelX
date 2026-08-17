@@ -2,9 +2,10 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
-def officer_management():
+from ui_components import page_header
 
-    st.title("👮 Officer Management")
+def officer_management():
+    page_header("Officer Management", icon="👮")
 
     conn = sqlite3.connect("database/officers.db")
     cursor = conn.cursor()
@@ -21,23 +22,14 @@ def officer_management():
     officer_name = st.text_input("Officer Name")
 
     if st.button("Add Officer"):
-
         try:
-            cursor.execute(
-                "INSERT INTO officers(name) VALUES(?)",
-                (officer_name,)
-            )
-
+            cursor.execute("INSERT INTO officers(name) VALUES(?)", (officer_name,))
             conn.commit()
             st.success("Officer Added")
-
         except:
             st.warning("Officer Already Exists")
 
-    officers = pd.read_sql(
-        "SELECT * FROM officers",
-        conn
-    )
+    officers = pd.read_sql("SELECT * FROM officers", conn)
 
     st.dataframe(officers)
 

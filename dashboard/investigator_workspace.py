@@ -6,16 +6,17 @@ from processing.case_prioritizer import prioritize_cases
 from processing.case_intelligence import build_case_intelligence
 from processing.fraud_ring_detector import detect_fraud_rings
 from processing.campaign_detector import detect_campaigns
+from ui_components import page_header, section_header, data_table
 
 def investigator_workspace():
 
-    st.title("🕵️ Investigator Workspace")
+    page_header("Investigator Workspace", subtitle="Manage priority cases and detect emerging threat patterns.", icon="🕵️")
 
     cases = prioritize_cases()
 
-    st.subheader("Priority Cases")
+    section_header("Priority Cases")
 
-    st.dataframe(
+    data_table(
         cases[
             [
                 "id",
@@ -27,20 +28,20 @@ def investigator_workspace():
         ]
     )
 
-    st.subheader("Case Intelligence")
+    section_header("Case Intelligence")
 
-    st.dataframe(
+    data_table(
         build_case_intelligence()
     )
 
-    st.subheader("Fraud Ring Detection")
+    section_header("Fraud Ring Detection")
 
-    st.dataframe(
+    data_table(
         detect_fraud_rings()
     )
 
-    st.subheader("Campaign Detection")
+    section_header("Campaign Detection")
 
-    st.dataframe(
+    data_table(
         detect_campaigns()
     )

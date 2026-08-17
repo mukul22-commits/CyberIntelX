@@ -3,13 +3,12 @@ import streamlit as st
 from processing.ioc_fusion_engine import (
     build_ioc_fusion
 )
+from ui_components import page_header, kpi_row, data_table
 
 
 def ioc_fusion_dashboard():
 
-    st.title(
-        "🔗 IOC Fusion Center"
-    )
+    page_header("IOC Fusion Center", subtitle="Fuse correlated IOC intelligence into a unified view.", icon="🔗")
 
     df = build_ioc_fusion()
 
@@ -21,12 +20,8 @@ def ioc_fusion_dashboard():
 
         return
 
-    st.metric(
-        "IOC Matches",
-        len(df)
-    )
+    kpi_row([
+        {"label": "IOC Matches", "value": len(df), "tone": "info"},
+    ])
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

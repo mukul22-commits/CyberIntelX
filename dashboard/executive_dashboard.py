@@ -1,23 +1,13 @@
 import streamlit as st
 
-from processing.executive_metrics import (
-    executive_summary
-)
-
-from processing.fraud_ring_detector import (
-    detect_fraud_rings
-)
-
-from processing.campaign_detector import (
-    detect_campaigns
-)
+from processing.executive_metrics import executive_summary
+from processing.fraud_ring_detector import detect_fraud_rings
+from processing.campaign_detector import detect_campaigns
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def executive_dashboard():
-
-    st.title(
-        "📊 Executive Intelligence Dashboard"
-    )
+    page_header("Executive Intelligence Dashboard", subtitle="Strategic overview of threats, fraud, and campaigns.", icon="📊")
 
     summary = executive_summary()
 
@@ -25,44 +15,19 @@ def executive_dashboard():
 
     campaigns = detect_campaigns()
 
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric(
-        "Articles",
-        summary["articles"]
-    )
-
-    c2.metric(
-        "Critical Threats",
-        summary["critical"]
-    )
-
-    c3.metric(
-        "Fraud Rings",
-        len(fraud_rings)
-    )
-
-    c4.metric(
-        "Avg Threat Score",
-        summary["avg_score"]
-    )
+    kpi_row([
+        {"label": "Articles", "value": summary["articles"], "tone": "info"},
+        {"label": "Critical Threats", "value": summary["critical"], "tone": "danger"},
+        {"label": "Fraud Rings", "value": len(fraud_rings), "tone": "warn"},
+        {"label": "Avg Threat Score", "value": summary["avg_score"], "tone": "purple"},
+    ], cols=4)
 
     st.markdown("---")
 
-    st.subheader(
-        "Detected Fraud Rings"
-    )
+    section_header("Detected Fraud Rings", icon="🕸️")
 
-    st.dataframe(
-        fraud_rings,
-        width="stretch"
-    )
+    data_table(fraud_rings)
 
-    st.subheader(
-        "Detected Campaigns"
-    )
+    section_header("Detected Campaigns", icon="🌐")
 
-    st.dataframe(
-        campaigns,
-        width="stretch"
-    )
+    data_table(campaigns)

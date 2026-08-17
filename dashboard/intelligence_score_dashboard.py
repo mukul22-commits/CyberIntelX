@@ -5,13 +5,12 @@ import pandas as pd
 from processing.intelligence_score import (
     calculate_intelligence_score
 )
+from ui_components import page_header, data_table
 
 
 def intelligence_score_dashboard():
 
-    st.title(
-        "🧠 Intelligence Scoring Center"
-    )
+    page_header("Intelligence Scoring Center", subtitle="Calculate intelligence scores for reported complaints.", icon="🧠")
 
     conn = sqlite3.connect(
         "database/complaints.db"
@@ -49,7 +48,4 @@ def intelligence_score_dashboard():
             }
         )
 
-    st.dataframe(
-        pd.DataFrame(rows),
-        width="stretch"
-    )
+    data_table(pd.DataFrame(rows))

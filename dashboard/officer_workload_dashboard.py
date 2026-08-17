@@ -3,16 +3,12 @@ import pandas as pd
 import sqlite3
 import plotly.express as px
 
+from ui_components import page_header, data_table, chart
 
 def officer_workload_dashboard():
+    page_header("Officer Workload Dashboard", icon="👮")
 
-    st.title(
-        "👮 Officer Workload Dashboard"
-    )
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     df = pd.read_sql(
         """
@@ -30,26 +26,11 @@ def officer_workload_dashboard():
     conn.close()
 
     if len(df) == 0:
-
-        st.warning(
-            "No Officer Data"
-        )
-
+        st.warning("No Officer Data")
         return
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)
 
-    fig = px.bar(
-        df,
-        x="officer_name",
-        y="total_cases",
-        color="avg_risk"
-    )
+    fig = px.bar(df, x="officer_name", y="total_cases", color="avg_risk")
 
-    st.plotly_chart(
-        fig,
-        width="stretch"
-    )
+    chart(fig)

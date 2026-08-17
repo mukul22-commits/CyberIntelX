@@ -1,57 +1,44 @@
+"""CISA advisory intelligence collector."""
 import feedparser
-import sqlite3
 
-feed = feedparser.parse(
-    "https://www.cisa.gov/news.xml"
-)
+from feed_utils import insert_intelligence, get_connection, log_message
 
-conn = sqlite3.connect(
-    "database/cybercrime.db"
-)
+CISA_FEED_URL = "https://www.cisa.gov/news.xml"
 
-cursor = conn.cursor()
 
-added = 0
-
-for entry in feed.entries:
+def collect():
+    """Fetch CISA advisories and store new ones. Returns count added."""
+    conn = get_connection()
+    added = 0
 
     try:
+        feed = feedparser.parse(CISA_FEED_URL)
 
-        cursor.execute(
-            "SELECT 1 FROM intelligence_data WHERE link=?",
-            (entry.link,)
-        )
+        for entry in feed.entries:
+            try:
+                if insert_intelligence(
+                    conn,
+                    source="CISA",
+                    title=entry.title,
+                    link=entry.link,
+                    threat_score=80,
+                    sentiment="Negative",
+                ):
+                    added += 1
+            except Exception as exc:
+                log_message("WARN", f"CISA entry insert failed: {exc}")
 
-        if cursor.fetchone():
-            continue
+        conn.commit()
+    finally:
+        conn.close()
 
-        cursor.execute(
-            """
-            INSERT INTO intelligence_data(
-                source,
-                title,
-                link,
-                threat_score,
-                sentiment
-            )
-            VALUES(?,?,?,?,?)
-            """,
-            (
-                "CISA",
-                entry.title,
-                entry.link,
-                80,
-                "Negative"
-            )
-        )
+    return added
 
-        added += 1
 
-    except Exception as e:
+def main():
+    added = collect()
+    print(f"CISA Added: {added}")
 
-        print(e)
 
-conn.commit()
-conn.close()
-
-print(f"CISA Added: {added}")
+if __name__ == "__main__":
+    main()

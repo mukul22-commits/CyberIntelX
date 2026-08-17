@@ -2,10 +2,9 @@ import sqlite3
 
 
 def auto_assign_officer(case_id):
+    """Automatically assign an officer to a case based on risk score."""
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     cursor = conn.cursor()
 
@@ -21,7 +20,6 @@ def auto_assign_officer(case_id):
     row = cursor.fetchone()
 
     if not row:
-
         conn.close()
         return None
 

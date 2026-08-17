@@ -2,20 +2,14 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
-from processing.ai_assistant import (
-    generate_ai_brief
-)
+from processing.ai_assistant import generate_ai_brief
+from ui_components import page_header
 
 
 def ai_assistant_dashboard():
+    page_header("AI Investigation Assistant", subtitle="Generate AI-powered briefs for selected complaints.", icon="🤖")
 
-    st.title(
-        "🤖 AI Investigation Assistant"
-    )
-
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     complaints = pd.read_sql(
         """
@@ -32,28 +26,12 @@ def ai_assistant_dashboard():
     conn.close()
 
     if len(complaints) == 0:
-
-        st.warning(
-            "No complaints available."
-        )
-
+        st.warning("No complaints available.")
         return
 
-    selected_case = st.selectbox(
-        "Select Complaint ID",
-        complaints["id"]
-    )
+    selected_case = st.selectbox("Select Complaint ID", complaints["id"])
 
-    if st.button(
-        "Generate AI Brief"
-    ):
+    if st.button("Generate AI Brief"):
+        brief = generate_ai_brief(selected_case)
 
-        brief = generate_ai_brief(
-            selected_case
-        )
-
-        st.text_area(
-            "AI Investigation Brief",
-            brief,
-            height=400
-        )
+        st.text_area("AI Investigation Brief", brief, height=400)

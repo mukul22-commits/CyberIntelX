@@ -2,16 +2,12 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 
+from ui_components import page_header, kpi_row, data_table
 
 def threat_wall():
+    page_header("National Threat Wall", icon="🚨")
 
-    st.title(
-        "🚨 National Threat Wall"
-    )
-
-    conn = sqlite3.connect(
-        "database/cybercrime.db"
-    )
+    conn = sqlite3.connect("database/cybercrime.db")
 
     df = pd.read_sql(
         """
@@ -29,46 +25,18 @@ def threat_wall():
 
     conn.close()
 
-    critical = len(
-        df[df["threat_score"] >= 80]
-    )
+    critical = len(df[df["threat_score"] >= 80])
 
-    high = len(
-        df[
-            (df["threat_score"] >= 50)
-            &
-            (df["threat_score"] < 80)
-        ]
-    )
+    high = len(df[(df["threat_score"] >= 50) & (df["threat_score"] < 80)])
 
-    medium = len(
-        df[
-            (df["threat_score"] >= 20)
-            &
-            (df["threat_score"] < 50)
-        ]
-    )
+    medium = len(df[(df["threat_score"] >= 20) & (df["threat_score"] < 50)])
 
-    c1, c2, c3 = st.columns(3)
-
-    c1.metric(
-        "Critical Threats",
-        critical
-    )
-
-    c2.metric(
-        "High Threats",
-        high
-    )
-
-    c3.metric(
-        "Medium Threats",
-        medium
-    )
+    kpi_row([
+        {"label": "Critical Threats", "value": critical, "tone": "danger"},
+        {"label": "High Threats", "value": high, "tone": "warn"},
+        {"label": "Medium Threats", "value": medium, "tone": "info"},
+    ], cols=3)
 
     st.markdown("---")
 
-    st.dataframe(
-        df,
-        width="stretch"
-    )
+    data_table(df)

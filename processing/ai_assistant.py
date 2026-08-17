@@ -4,10 +4,9 @@ import re
 
 
 def generate_ai_brief(case_id):
+    """Generate an AI brief with detected IOCs for a complaint case."""
 
-    conn = sqlite3.connect(
-        "database/complaints.db"
-    )
+    conn = sqlite3.connect("database/complaints.db")
 
     query = f"""
     SELECT *
@@ -15,10 +14,7 @@ def generate_ai_brief(case_id):
     WHERE id = {case_id}
     """
 
-    df = pd.read_sql(
-        query,
-        conn
-    )
+    df = pd.read_sql(query, conn)
 
     conn.close()
 
@@ -28,9 +24,7 @@ def generate_ai_brief(case_id):
 
     case = df.iloc[0]
 
-    description = str(
-        case["description"]
-    )
+    description = str(case["description"])
 
     emails = re.findall(
         r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",

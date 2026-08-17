@@ -1,11 +1,12 @@
 import streamlit as st
 
 from processing.ioc_enrichment import enrich_ioc
+from ui_components import page_header, kpi_row, data_table
 
 
 def ioc_enrichment_dashboard():
 
-    st.title("IOC Enrichment Center")
+    page_header("IOC Enrichment Center", subtitle="Enrich IPs, domains, and URLs with threat intelligence.", icon="🔗")
 
     ioc = st.text_input(
         "Enter IP, Domain or URL"
@@ -22,32 +23,22 @@ def ioc_enrichment_dashboard():
             )
             return
 
-        st.dataframe(
-            result,
-            width="stretch"
-        )
+        data_table(result)
 
         row = result.iloc[0]
 
-        cols = st.columns(3)
+        stats = []
 
         if "type" in row:
 
-            cols[0].metric(
-                "IOC Type",
-                row["type"]
-            )
+            stats.append({"label": "IOC Type", "value": row["type"], "tone": "info"})
 
         if "reputation" in row:
 
-            cols[1].metric(
-                "Reputation",
-                row["reputation"]
-            )
+            stats.append({"label": "Reputation", "value": row["reputation"], "tone": "warn"})
 
         if "malicious" in row:
 
-            cols[2].metric(
-                "Malicious",
-                row["malicious"]
-            )
+            stats.append({"label": "Malicious", "value": row["malicious"], "tone": "danger"})
+
+        kpi_row(stats, cols=3)

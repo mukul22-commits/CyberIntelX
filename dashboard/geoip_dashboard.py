@@ -4,13 +4,12 @@ import pandas as pd
 from processing.geoip_lookup import (
     get_ip_info
 )
+from ui_components import page_header, section_header, kpi_row, data_table
 
 
 def geoip_dashboard():
 
-    st.title(
-        "🌍 Geo-IP Intelligence Center"
-    )
+    page_header("Geo-IP Intelligence Center", subtitle="Analyze IP addresses and geolocate network infrastructure.", icon="🌍")
 
     ip = st.text_input(
         "Enter IP Address",
@@ -156,27 +155,12 @@ def geoip_dashboard():
         # TOP CARDS
         # -------------------
 
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Country",
-            result["country"]
-        )
-
-        c2.metric(
-            "City",
-            result["city"]
-        )
-
-        c3.metric(
-            "Provider",
-            result["org"]
-        )
-
-        c4.metric(
-            "Risk Level",
-            risk_classification
-        )
+        kpi_row([
+            {"label": "Country", "value": result["country"], "tone": "info"},
+            {"label": "City", "value": result["city"], "tone": "info"},
+            {"label": "Provider", "value": result["org"], "tone": "info"},
+            {"label": "Risk Level", "value": risk_classification, "tone": "warn"},
+        ])
 
         st.markdown("---")
 
@@ -184,9 +168,7 @@ def geoip_dashboard():
         # INTELLIGENCE SUMMARY
         # -------------------
 
-        st.subheader(
-            "📋 Intelligence Summary"
-        )
+        section_header("Intelligence Summary", icon="📋")
 
         st.info(
             f"""
@@ -216,9 +198,7 @@ Lookup Status: {result['lookup_status']}
 
         st.markdown("---")
 
-        st.subheader(
-            "🏷 Network Classification"
-        )
+        section_header("Network Classification", icon="🏷")
 
         st.info(
             f"""
@@ -236,9 +216,7 @@ Threat Note: {threat_note}
         # INTELLIGENCE ASSESSMENT
         # -------------------
 
-        st.subheader(
-            "🧠 Intelligence Assessment"
-        )
+        section_header("Intelligence Assessment", icon="🧠")
 
         org = str(
             result["org"]
@@ -323,16 +301,9 @@ Status:
         # TECHNICAL DETAILS
         # -------------------
 
-        st.subheader(
-            "🔍 Technical Details"
-        )
+        section_header("Technical Details", icon="🔍")
 
-        st.dataframe(
-            pd.DataFrame(
-                [result]
-            ),
-            width="stretch"
-        )
+        data_table(pd.DataFrame([result]))
 
         # -------------------
         # MAP
@@ -353,9 +324,7 @@ Status:
 
             st.markdown("---")
 
-            st.subheader(
-                "🗺 Geographic Location"
-            )
+            section_header("Geographic Location", icon="🗺")
 
             st.map(map_df)
 
