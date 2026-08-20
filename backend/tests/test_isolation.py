@@ -1,28 +1,28 @@
+from datetime import datetime
+
 import pytest
 from httpx import AsyncClient
 
 from backend.app.core.security import create_access_token
+from backend.app.models.enums import ComplaintCategory
 from backend.app.services.complaints import ComplaintService
-from backend.app.db.session import async_session_factory
 
 
-async def _create_complaint_via_service():
-    from datetime import datetime
-    async with async_session_factory() as db:
-        service = ComplaintService(db)
-        complaint = await service.create_complaint(
-            category="phishing",
-            description="Isolation test complaint with sufficient description length for testing",
-            incident_datetime=datetime(2026, 1, 15, 10, 30),
-            contact_name="Isolation Test",
-        )
-        await db.commit()
-        return complaint
+async def _create_complaint_via_service(db) -> None:
+    service = ComplaintService(db)
+    complaint = await service.create_complaint(
+        category=ComplaintCategory.PHISHING,
+        description="Isolation test complaint with sufficient description length for testing",
+        incident_datetime=datetime(2026, 1, 15, 10, 30),
+        contact_name="Isolation Test",
+    )
+    await db.commit()
+    return complaint
 
 
 @pytest.mark.asyncio
-async def test_public_cannot_access_internal_notes(client: AsyncClient):
-    complaint = await _create_complaint_via_service()
+async def test_public_cannot_access_internal_notes(client: AsyncClient, db_session):
+    complaint = await _create_complaint_via_service(db_session)
     resp = await client.get(
         f"/api/v1/public/complaints/{complaint.reference_number}",
         headers={"Authorization": ""},
@@ -43,8 +43,8 @@ async def test_public_cannot_access_other_complaints(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_public_cannot_see_restricted_evidence(client: AsyncClient):
-    complaint = await _create_complaint_via_service()
+async def test_public_cannot_see_restricted_evidence(client: AsyncClient, db_session):
+    complaint = await _create_complaint_via_service(db_session)
     resp = await client.get(
         f"/api/v1/public/complaints/{complaint.reference_number}",
         headers={"Authorization": ""},
@@ -55,8 +55,8 @@ async def test_public_cannot_see_restricted_evidence(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_public_cannot_access_officer_details(client: AsyncClient):
-    complaint = await _create_complaint_via_service()
+async def test_public_cannot_access_officer_details(client: AsyncClient, db_session):
+    complaint = await _create_complaint_via_service(db_session)
     resp = await client.get(
         f"/api/v1/public/complaints/{complaint.reference_number}",
         headers={"Authorization": ""},

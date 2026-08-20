@@ -9,12 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.config import get_settings
 from backend.app.core.deps import require_public_role
+from backend.app.core.rate_limit import limiter, rate_limit
 from backend.app.db.session import get_db
 from backend.app.models.enums import (
     STATUS_PUBLIC_LABELS,
     ComplaintCategory,
     ComplaintStatus,
 )
+from backend.app.services.audit import AuditService
 from backend.app.services.complaints import ComplaintService
 
 logger = logging.getLogger(__name__)
@@ -82,6 +84,7 @@ class NotificationPrefsResponse(BaseModel):
     status_code=status.HTTP_201_CREATED,
     summary="Submit a new complaint",
 )
+@limiter.limit(rate_limit("PUBLIC_RATE_LIMIT"))
 async def create_complaint(
     request: Request,
     complaint_data: ComplaintCreateRequest,
@@ -103,6 +106,14 @@ async def create_complaint(
         ip_address=request.client.host if request.client else None,
     )
 
+    await db.commit()
+    await AuditService(db).record(
+        action="complaint.submit",
+        resource_type="complaint",
+        resource_id=str(complaint.id),
+        after={"reference_number": complaint.reference_number, "category": complaint.category.value},
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
 
     logger.info("Complaint created: %s", complaint.reference_number)

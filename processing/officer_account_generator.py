@@ -1,4 +1,4 @@
-import random
+import secrets
 import string
 
 
@@ -13,17 +13,9 @@ def generate_officer_credentials(
         + str(case_id)
     )
 
+    alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
     password = "".join(
-
-        random.choices(
-
-            string.ascii_letters
-            + string.digits,
-
-            k=10
-
-        )
-
+        secrets.choice(alphabet) for _ in range(16)
     )
 
     return {

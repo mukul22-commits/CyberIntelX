@@ -23,8 +23,6 @@ en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_
 feedparser==6.0.12
 filelock==3.29.4
 fonttools==4.63.0
-gitdb==4.0.12
-GitPython==3.1.50
 h11==0.16.0
 httpcore==1.0.9
 httptools==0.8.0
@@ -43,11 +41,11 @@ mdurl==0.1.2
 murmurhash==1.0.15
 narwhals==2.22.1
 networkx==3.6.1
-nltk==3.9.4
+nltk==3.10.0
 numpy==2.4.6
 packaging==26.2
 pandas==3.0.3
-pillow==12.2.0
+pillow==12.3.0
 plotly==6.8.0
 praw==8.0.0
 prawcore==4.0.0
@@ -70,13 +68,12 @@ requests==2.34.2
 requests-file==3.0.1
 rich==15.0.0
 rpds-py==2026.5.1
-setuptools==82.0.1
+setuptools==83.0.0
 sgmllib3k==1.0.0
 shellingham==1.5.4
 shodan==1.31.0
 six==1.17.0
 smart_open==7.6.1
-smmap==5.0.3
 spacy==3.8.13
 spacy-legacy==3.0.12
 spacy-loggers==1.0.5

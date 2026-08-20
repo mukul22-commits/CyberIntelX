@@ -29,7 +29,7 @@ def get_ip_info(ip):
             return result
 
         response = requests.get(
-            f"http://ip-api.com/json/{ip}",
+            f"https://ip-api.com/json/{ip}",
             timeout=10
         )
 

@@ -100,7 +100,8 @@ def complaint_form():
             st.warning(f"⚠️ Potential duplicate detected — {warning}")
 
         os.makedirs(EVIDENCE_FOLDER, exist_ok=True)
-        filepath = os.path.join(EVIDENCE_FOLDER, uploaded_file.name)
+        safe_name = os.path.basename(uploaded_file.name)
+        filepath = os.path.join(EVIDENCE_FOLDER, safe_name)
         with open(filepath, "wb") as f:
             f.write(uploaded_file.getbuffer())
 

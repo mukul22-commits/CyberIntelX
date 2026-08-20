@@ -22,15 +22,10 @@ def recommend_officer(category):
         "database/officers.db" 
     )
 
-    query = f"""
-    SELECT *
-    FROM officers
-    WHERE specialization='{specialization}'
-    """
-
     officers = pd.read_sql(
-        query,
-        conn
+        "SELECT * FROM officers WHERE specialization=?",
+        conn,
+        params=(specialization,),
     )
 
     conn.close()

@@ -12,10 +12,10 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from backend.app.db.session import Base
+from backend.app.db.types import JSONB, UUID
 from backend.app.models.enums import ComplaintCategory, ComplaintStatus
 
 

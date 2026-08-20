@@ -8,13 +8,11 @@ def generate_ai_brief(case_id):
 
     conn = sqlite3.connect("database/complaints.db")
 
-    query = f"""
-    SELECT *
-    FROM complaints
-    WHERE id = {case_id}
-    """
-
-    df = pd.read_sql(query, conn)
+    df = pd.read_sql(
+        "SELECT * FROM complaints WHERE id = ?",
+        conn,
+        params=(case_id,),
+    )
 
     conn.close()
 

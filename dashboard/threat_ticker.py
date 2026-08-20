@@ -1,3 +1,5 @@
+import html
+
 import streamlit as st
 import sqlite3
 import pandas as pd
@@ -21,9 +23,8 @@ def threat_ticker():
             conn
         )
 
-        text = " | ".join(
-            df["title"].tolist()
-        )
+        safe_titles = [html.escape(str(t)) for t in df["title"].tolist()]
+        text = " | ".join(safe_titles)
 
         st.markdown(
             f"""
@@ -34,8 +35,7 @@ def threat_ticker():
             unsafe_allow_html=True
         )
 
-    except:
-
+    except Exception:
         pass
 
     conn.close()

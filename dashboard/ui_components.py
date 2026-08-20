@@ -7,6 +7,8 @@ pages should import from this module instead of hand-rolling HTML/CSS.
 Usage:
     from ui_components import page_header, kpi_row, section_header, footer
 """
+import html as _html
+
 import streamlit as st
 
 # ---------------------------------------------------------------------------
@@ -23,13 +25,16 @@ MUTED = "#8fa3bf"
 
 def page_header(title, subtitle=None, icon="🛡️"):
     """Render a consistent page hero header with title + subtitle."""
+    safe_title = _html.escape(str(title))
+    safe_subtitle = f'<p class="ui-page-subtitle">{_html.escape(str(subtitle))}</p>' if subtitle else ""
+    safe_icon = _html.escape(str(icon))
     st.markdown(
         f"""
         <div class="ui-page-header">
-            <div class="ui-page-icon">{icon}</div>
+            <div class="ui-page-icon">{safe_icon}</div>
             <div>
-                <h1 class="ui-page-title">{title}</h1>
-                {f'<p class="ui-page-subtitle">{subtitle}</p>' if subtitle else ""}
+                <h1 class="ui-page-title">{safe_title}</h1>
+                {safe_subtitle}
             </div>
         </div>
         """,
@@ -39,9 +44,10 @@ def page_header(title, subtitle=None, icon="🛡️"):
 
 def section_header(title, icon=None, divider=True):
     """Render a section heading with an optional icon and divider."""
-    icon_html = f"<span class='ui-section-icon'>{icon}</span>" if icon else ""
+    safe_title = _html.escape(str(title))
+    icon_html = f"<span class='ui-section-icon'>{_html.escape(str(icon))}</span>" if icon else ""
     st.markdown(
-        f"<h2 class='ui-section-header'>{icon_html}{title}</h2>",
+        f"<h2 class='ui-section-header'>{icon_html}{safe_title}</h2>",
         unsafe_allow_html=True,
     )
     if divider:
@@ -58,8 +64,9 @@ def badge(text, tone="info"):
         "muted": ("rgba(143,163,191,0.15)", MUTED),
     }
     bg, color = tones.get(tone, tones["info"])
+    safe_text = _html.escape(str(text))
     st.markdown(
-        f"<span class='ui-badge' style='background:{bg};color:{color};'>{text}</span>",
+        f"<span class='ui-badge' style='background:{bg};color:{color};'>{safe_text}</span>",
         unsafe_allow_html=True,
     )
 
@@ -77,8 +84,11 @@ def metric_card(label, value, delta=None, tone="info", suffix=""):
         "purple": PURPLE,
     }.get(tone, CYAN)
 
+    safe_label = _html.escape(str(label))
+    safe_value = _html.escape(str(value))
+    safe_suffix = _html.escape(str(suffix))
     delta_html = (
-        f"<div class='ui-metric-delta' style='color:{glow};'>▲ {delta}</div>"
+        f"<div class='ui-metric-delta' style='color:{glow};'>▲ {_html.escape(str(delta))}</div>"
         if delta is not None
         else ""
     )
@@ -86,8 +96,8 @@ def metric_card(label, value, delta=None, tone="info", suffix=""):
     st.markdown(
         f"""
         <div class="ui-metric-card" style="--glow:{glow};">
-            <div class="ui-metric-label">{label}</div>
-            <div class="ui-metric-value" style="color:{glow};">{value}{suffix}</div>
+            <div class="ui-metric-label">{safe_label}</div>
+            <div class="ui-metric-value" style="color:{glow};">{safe_value}{safe_suffix}</div>
             {delta_html}
         </div>
         """,
@@ -123,11 +133,14 @@ def info_card(title, body, icon="ℹ️", tone="info"):
         "warn": "rgba(255,176,32,0.4)",
         "danger": "rgba(255,56,96,0.4)",
     }.get(tone, "rgba(0,229,255,0.4)")
+    safe_title = _html.escape(str(title))
+    safe_body = _html.escape(str(body))
+    safe_icon = _html.escape(str(icon))
     st.markdown(
         f"""
         <div class="ui-info-card" style="border-left:4px solid {border};">
-            <div class="ui-info-card-head">{icon} {title}</div>
-            <div class="ui-info-card-body">{body}</div>
+            <div class="ui-info-card-head">{safe_icon} {safe_title}</div>
+            <div class="ui-info-card-body">{safe_body}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -146,11 +159,12 @@ def status_banner(level, title, detail=""):
         "normal": (GREEN, "🟢 NORMAL"),
     }
     color, label = config.get(level, config["normal"])
+    safe_title = _html.escape(str(title))
     st.markdown(
         f"""
         <div class="ui-status-banner" style="border-color:{color};box-shadow:0 0 30px {color}40;">
             <span style="color:{color};font-weight:800;font-size:1.15rem;">{label}</span>
-            <span style="color:{TEXT};">{title}</span>
+            <span style="color:{TEXT};">{safe_title}</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -161,11 +175,13 @@ def status_banner(level, title, detail=""):
 
 def empty_state(message, icon="🗂️"):
     """Render a friendly empty state when a dataset has no rows."""
+    safe_message = _html.escape(str(message))
+    safe_icon = _html.escape(str(icon))
     st.markdown(
         f"""
         <div class="ui-empty-state">
-            <div style="font-size:2.5rem;">{icon}</div>
-            <div style="color:{MUTED};">{message}</div>
+            <div style="font-size:2.5rem;">{safe_icon}</div>
+            <div style="color:{MUTED};">{safe_message}</div>
         </div>
         """,
         unsafe_allow_html=True,
