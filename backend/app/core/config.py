@@ -66,6 +66,8 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:8080"]
 
+    MIGRATION_MODE: bool = False  # dashboard toggle: True = JWT/API mode, False = legacy SQLite
+
     @property
     def is_production(self) -> bool:
         return self.ENV.strip().lower() in PRODUCTION_ENVS

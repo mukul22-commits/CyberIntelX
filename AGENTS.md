@@ -80,13 +80,14 @@ The FastAPI backend uses PostgreSQL — a completely separate datastore.
 
 ## Phase 5 Progress
 
-- **5.1**: PG install blocked on UAC elevation. Bootstrap SQL ready at `backend/scripts/bootstrap.sql`.
+- **5.1**: PostgreSQL 17 installed and running (`postgresql-x64-17` service). Bootstrap SQL executed (roles `cix_app`/`cix_migrator`/`cix_readonly`). All 15 migrations applied. DB: `cyberintelx` on localhost:5432.
 - **5.2**: Model/alembic reconciliation complete (31 tables registered, migration 014 drift fix, alembic.ini credential removed).
-- **5.3**: Legacy migration tool at `backend/scripts/migrate_legacy.py` — 7 extractors (users/sessions/audit/complaints/timeline/custody/intel), ID INT→UUID mapping, dry-run, checksum, ledger table. Run with `--dry-run` first.
+- **5.3**: Legacy migration tool at `backend/scripts/migrate_legacy.py` — 7 extractors. Fixes: PATH correction (`parents[2]`), PG schema column alignment, skip `case_status_history`/`evidence_custody` (unresolvable FKs), `batch_insert` auto-wraps dict→JsonB, verify only queries block_hash for audit_logs, login_history resolves user_id via username. Successfully migrated: 4 users + 11 logins + 13 audit + 9 complaints + 79 intel = 116 rows.
 - **5.4**: Scoring (`services/scoring.py`), sentiment (`services/sentiment.py`), RBAC (`db/models/rbac.py`, `alembic/015_rbac.py`, `services/rbac.py`, `core/rbac_data.py`, `core/deps.py::require_permission`). 6 roles with fine-grained permission matrix.
 - **5.5**: Officers listing endpoint at `GET /cases/officers`.
-- **5.6**: Dashboard API client (`dashboard/api_client.py`) + JWT login mode + MIGRATION_MODE toggle.
+- **5.6**: Dashboard API client (`dashboard/api_client.py`) + JWT login mode + MIGRATION_MODE toggle. `MIGRATION_MODE` added to Settings model.
 - **5.7**: Executive dashboard pilot migrated to API-first with legacy fallback.
-- **5.8**: Validation — 197 tests pass, 31 tables registered, 15-migration chain valid, no orphans.
+- **5.8**: Validation — 197 tests pass, 32 tables in PG, 15-migration chain applied.
 - **5.9**: Dashboard migration tracker at `docs/phases/PHASE_05_DASHBOARD_MIGRATION.md`.
-- **Blocked**: 5.1 PG install (user must run elevated installer command).
+- **Migration fixes**: `005_evidence.py` duplicate index removed; `012_evidence_security.py` enum types created explicitly before use + `evidence_access` table via raw SQL; `env.py` switched from async to sync engine.
+- **Remaining**: Migrate additional dashboard pages to API-first pattern; final commit + docs.

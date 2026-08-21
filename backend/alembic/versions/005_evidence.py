@@ -40,7 +40,6 @@ def upgrade() -> None:
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
     )
 
-    op.create_index("ix_evidence_sha256", "evidence", ["sha256"])
     op.create_index("ix_evidence_status", "evidence", ["status"])
 
 

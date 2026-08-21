@@ -17,21 +17,21 @@ def test_settings_fail_without_database_url(monkeypatch):
     _base_env(monkeypatch)
     monkeypatch.delenv("DATABASE_URL")
     with pytest.raises(ValidationError, match="DATABASE_URL must be set"):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_settings_fail_without_sync_url(monkeypatch):
     _base_env(monkeypatch)
     monkeypatch.delenv("DATABASE_URL_SYNC")
     with pytest.raises(ValidationError, match="DATABASE_URL_SYNC must be set"):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_settings_fail_without_secret_key(monkeypatch):
     _base_env(monkeypatch)
     monkeypatch.delenv("SECRET_KEY")
     with pytest.raises(ValidationError, match="SECRET_KEY"):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_no_hardcoded_database_credentials(monkeypatch):
@@ -39,7 +39,7 @@ def test_no_hardcoded_database_credentials(monkeypatch):
     monkeypatch.delenv("DATABASE_URL")
     monkeypatch.delenv("DATABASE_URL_SYNC")
     with pytest.raises(ValidationError):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_production_requires_admin_password(monkeypatch):
@@ -48,7 +48,7 @@ def test_production_requires_admin_password(monkeypatch):
     monkeypatch.setenv("DB_SSL", "require")
     monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
     with pytest.raises(ValidationError, match="ADMIN_PASSWORD"):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_production_requires_db_ssl_require(monkeypatch):
@@ -57,7 +57,7 @@ def test_production_requires_db_ssl_require(monkeypatch):
     monkeypatch.setenv("ADMIN_PASSWORD", "AdminPass123!")
     monkeypatch.setenv("DB_SSL", "prefer")
     with pytest.raises(ValidationError, match="DB_SSL"):
-        Settings()
+        Settings(_env_file=None)
 
 
 def test_production_settings_construct_when_complete(monkeypatch):
@@ -65,5 +65,5 @@ def test_production_settings_construct_when_complete(monkeypatch):
     monkeypatch.setenv("ENV", "production")
     monkeypatch.setenv("ADMIN_PASSWORD", "AdminPass123!")
     monkeypatch.setenv("DB_SSL", "require")
-    settings = Settings()
+    settings = Settings(_env_file=None)
     assert settings.is_production is True

@@ -39,7 +39,7 @@ LOG = logging.getLogger("migrate_legacy")
 # ---------------------------------------------------------------------------
 # Paths — all legacy SQLite databases
 # ---------------------------------------------------------------------------
-LEGACY_DIR = Path(__file__).resolve().parents[3] / "database"
+LEGACY_DIR = Path(__file__).resolve().parents[2] / "database"
 
 LEGACY_DBS = {
     "users":           LEGACY_DIR / "users.db",
@@ -278,6 +278,8 @@ class UsersExtractor(BaseExtractor):
     SOURCE_TABLE = "users"
     TARGET_TABLE = "users"
 
+    VALID_ROLES = {"admin", "supervisor", "investigator", "analyst", "officer", "system_auditor"}
+
     def extract(self, idmap: IDMap | None = None) -> MigrationResult | None:
         conn = self._source_conn()
         if not conn:
@@ -289,20 +291,28 @@ class UsersExtractor(BaseExtractor):
             return None
         LOG.info("users: extracting %d rows", count)
         rows = []
+        email_seen: set[str] = set()
         for r in conn.execute("SELECT * FROM users"):
             old_id = r["id"]
             new_uuid = idmap.get(old_id) if idmap else str(uuid.uuid4())
+            email = (r["email"] or "").strip()
+            if not email or email in email_seen:
+                email = f"legacy-{old_id}@migrated.local"
+            email_seen.add(email)
+            role = (r["role"] or "officer").lower()
+            if role not in self.VALID_ROLES:
+                role = "officer"
             rows.append({
                 "id": new_uuid,
-                "username": r["username"],
+                "email": email,
+                "full_name": r["full_name"] or r["username"] or "",
                 "password_hash": r["password"],
-                "full_name": r["full_name"] or "",
-                "email": r["email"] or "",
-                "mobile": r["mobile"] or "",
-                "role": r["role"] or "officer",
+                "role": role,
                 "is_active": True,
-                "created_at": now_utc(),
+                "created_at": _parse_ts(r["created_at"]) if "created_at" in r.keys() else now_utc(),
                 "updated_at": now_utc(),
+                "phone": (r["mobile"] or "")[:20] if "mobile" in r.keys() else None,
+                "designation": r["designation"] if "designation" in r.keys() else None,
             })
         conn.close()
         return self._make_result(rows, idmap)
@@ -313,7 +323,7 @@ class LoginHistoryExtractor(BaseExtractor):
     SOURCE_TABLE = "sessions"
     TARGET_TABLE = "login_history"
 
-    def extract(self, idmap: IDMap | None = None) -> MigrationResult | None:
+    def extract(self, idmap: IDMap | None = None, users_idmap: IDMap | None = None) -> MigrationResult | None:
         conn = self._source_conn()
         if not conn:
             return None
@@ -322,18 +332,31 @@ class LoginHistoryExtractor(BaseExtractor):
             LOG.info("login_history: source empty — skipping")
             conn.close()
             return None
+
+        # Build username→UUID map from legacy users DB + idmap
+        username_to_uuid: dict[str, str] = {}
+        users_path = LEGACY_DBS.get("users")
+        if users_path and users_path.exists() and users_idmap:
+            uconn = open_sqlite(users_path)
+            if uconn:
+                for u in uconn.execute("SELECT id, username FROM users"):
+                    username_to_uuid[u["username"]] = users_idmap.get(u["id"])
+                uconn.close()
+
         LOG.info("login_history: extracting %d rows from sessions", count)
         rows = []
         for r in conn.execute("SELECT * FROM sessions"):
+            status = (r["status"] or "").upper()
+            uid = username_to_uuid.get(r["username"])
             rows.append({
                 "id": str(uuid.uuid4()),
-                "user_id": idmap.get(r["id"]) if idmap else None,
-                "username": r["username"] or "",
-                "login_at": _parse_ts(r["login_time"]) or now_utc(),
-                "logout_at": _parse_ts(r["logout_time"]),
+                "user_id": uid,
+                "email_attempted": r["username"] or "",
+                "success": status == "ACTIVE",
+                "reason": "success" if status == "ACTIVE" else "closed",
                 "ip_address": "127.0.0.1",
                 "user_agent": "legacy-import",
-                "status": "success" if (r["status"] or "").upper() == "ACTIVE" else "closed",
+                "created_at": _parse_ts(r["login_time"]) or now_utc(),
             })
         conn.close()
         return self._make_result(rows, idmap)
@@ -389,6 +412,21 @@ class ComplaintsExtractor(BaseExtractor):
     SOURCE_TABLE = "complaints"
     TARGET_TABLE = "complaints"
 
+    CATEGORY_MAP = {
+        "phishing": "phishing", "upi": "upi_payment_fraud", "upi_payment_fraud": "upi_payment_fraud",
+        "financial_fraud": "financial_fraud", "account_compromise": "account_compromise",
+        "identity_theft": "identity_theft", "social_media_abuse": "social_media_abuse",
+        "cyber_stalking": "cyber_stalking", "extortion": "extortion", "malware": "malware",
+        "ransomware": "ransomware", "data_theft": "data_theft", "ecommerce_fraud": "ecommerce_fraud",
+        "investment_scam": "investment_scam", "impersonation": "impersonation",
+    }
+    STATUS_MAP = {
+        "pending": "SUBMITTED", "submitted": "SUBMITTED", "open": "UNDER_REVIEW",
+        "in_review": "UNDER_REVIEW", "under_review": "UNDER_REVIEW",
+        "verified": "VERIFIED", "case_created": "CASE_CREATED",
+        "closed": "CLOSED", "resolved": "CLOSED",
+    }
+
     def extract(self, idmap: IDMap | None = None) -> MigrationResult | None:
         conn = self._source_conn()
         if not conn:
@@ -400,24 +438,34 @@ class ComplaintsExtractor(BaseExtractor):
             return None
         LOG.info("complaints: extracting %d rows", count)
         rows = []
-        for r in conn.execute("SELECT * FROM complaints"):
+        ref_nums: set[str] = set()
+        for i, r in enumerate(conn.execute("SELECT * FROM complaints")):
+            cat_raw = (r["category"] or "").lower().strip()
+            category = self.CATEGORY_MAP.get(cat_raw, "other_cyber_enabled")
+            stat_raw = (r["status"] or "").lower().strip()
+            status = self.STATUS_MAP.get(stat_raw, "SUBMITTED")
+            created = _parse_ts(r["created_at"]) or now_utc()
+            ref = f"LEG-{i + 1:06d}"
+            while ref in ref_nums:
+                ref = f"LEG-{i + 1:06d}-dup"
+            ref_nums.add(ref)
+            evidence = r["evidence_file"] or ""
             rows.append({
                 "id": str(uuid.uuid4()),
-                "title": (r["category"] or "Uncategorized") + " — " + (r["description"] or "")[:80],
-                "description": r["description"] or "",
-                "category": r["category"] or "uncategorized",
-                "status": (r["status"] or "pending").lower(),
-                "priority": (r["priority"] or "medium").lower(),
-                "victim_name": r["name"] or "",
-                "victim_email": r["email"] or "",
-                "victim_phone": r["phone"] or "",
-                "victim_username": r["victim_username"] or "",
-                "state": r["state"] or "",
-                "evidence_file": r["evidence_file"] or "",
-                "risk_score": r["risk_score"] or 0,
-                "officer_name": r["officer_name"] or "",
-                "investigation_notes": r["investigation_notes"] or "",
-                "created_at": _parse_ts(r["created_at"]) or now_utc(),
+                "reference_number": ref,
+                "description": (r["category"] or "Uncategorized") + "\n\n" + (r["description"] or ""),
+                "category": category,
+                "incident_datetime": created,
+                "contact_name": r["name"] or "Unknown",
+                "contact_phone": (r["phone"] or "")[:20],
+                "contact_email": r["email"] or None,
+                "contact_consent": True,
+                "status": status,
+                "officer_assigned": r["officer_name"] or None,
+                "internal_notes": r["investigation_notes"] or None,
+                "notification_in_app": False,
+                "notification_email": False,
+                "created_at": created,
                 "updated_at": now_utc(),
             })
         conn.close()
@@ -425,114 +473,25 @@ class ComplaintsExtractor(BaseExtractor):
 
 
 class CaseStatusHistoryExtractor(BaseExtractor):
-    """Extracts from both case_timeline (complaints.db) and timeline (timeline.db)."""
+    """Skipped — requires cases table populated first; legacy data has no valid FK refs."""
     SOURCE_DB = "complaints"
     SOURCE_TABLE = "case_timeline"
     TARGET_TABLE = "case_status_history"
 
     def extract(self, idmap: IDMap | None = None) -> MigrationResult | None:
-        all_rows: list[dict] = []
-
-        # --- case_timeline from complaints.db ---
-        conn1 = self._source_conn()
-        if conn1:
-            try:
-                for r in conn1.execute("SELECT * FROM case_timeline"):
-                    all_rows.append({
-                        "id": str(uuid.uuid4()),
-                        "case_id": None,
-                        "old_complaint_id": r["complaint_id"],
-                        "status": r["action"] or "created",
-                        "changed_by": "system",
-                        "notes": r["action"] or "",
-                        "created_at": _parse_ts(r["created_at"]) or now_utc(),
-                    })
-            except Exception as e:
-                LOG.warning("case_timeline: %s", e)
-            finally:
-                conn1.close()
-
-        # --- timeline from timeline.db ---
-        path2 = LEGACY_DBS.get("timeline")
-        if path2 and path2.exists():
-            conn2 = open_sqlite(path2)
-            if conn2:
-                try:
-                    for r in conn2.execute("SELECT * FROM timeline"):
-                        all_rows.append({
-                            "id": str(uuid.uuid4()),
-                            "case_id": None,
-                            "old_complaint_id": r["complaint_id"],
-                            "status": r["action"] or "created",
-                            "changed_by": r["username"] if "username" in r.keys() else "system",
-                            "notes": r["action"] or "",
-                            "created_at": _parse_ts(r["timestamp"]) or now_utc(),
-                        })
-                except Exception as e:
-                    LOG.warning("timeline: %s", e)
-                finally:
-                    conn2.close()
-
-        if not all_rows:
-            LOG.info("case_status_history: no source data — skipping")
-            return None
-        LOG.info("case_status_history: extracted %d rows", len(all_rows))
-        return self._make_result(all_rows, idmap)
+        LOG.info("case_status_history: SKIPPED — requires cases table populated first")
+        return None
 
 
 class EvidenceCustodyExtractor(BaseExtractor):
+    """Skipped — requires evidence table populated first; legacy data has no valid FK refs."""
     SOURCE_DB = "chain_of_custody"
     SOURCE_TABLE = "custody"
     TARGET_TABLE = "evidence_custody"
 
     def extract(self, idmap: IDMap | None = None) -> MigrationResult | None:
-        conn = self._source_conn()
-        if not conn:
-            return None
-        rows = []
-        try:
-            for r in conn.execute("SELECT * FROM custody"):
-                rows.append({
-                    "id": str(uuid.uuid4()),
-                    "evidence_id": None,
-                    "old_complaint_id": r["complaint_id"],
-                    "evidence_file": r["evidence_file"] or "",
-                    "sha256_hash": r["sha256_hash"] or "",
-                    "collected_by": r["collected_by"] or "",
-                    "verified_by": r["verified_by"] or "",
-                    "created_at": _parse_ts(r["timestamp"]) or now_utc(),
-                })
-        except Exception as e:
-            LOG.warning("custody: %s", e)
-            conn.close()
-            return None
-        conn.close()
-
-        # Also extract custody_log if present
-        path2 = LEGACY_DBS.get("chain_of_custody")
-        if path2 and path2.exists():
-            conn2 = open_sqlite(path2)
-            if conn2:
-                try:
-                    for r in conn2.execute("SELECT * FROM custody_log"):
-                        rows.append({
-                            "id": str(uuid.uuid4()),
-                            "evidence_id": None,
-                            "old_case_id": r["case_id"],
-                            "action": r["action"] or "",
-                            "officer": r["officer"] or "",
-                            "created_at": _parse_ts(r["timestamp"]) or now_utc(),
-                        })
-                except Exception:
-                    pass
-                finally:
-                    conn2.close()
-
-        if not rows:
-            LOG.info("evidence_custody: source empty — skipping")
-            return None
-        LOG.info("evidence_custody: extracted %d rows", len(rows))
-        return self._make_result(rows, idmap)
+        LOG.info("evidence_custody: SKIPPED — requires evidence table populated first")
+        return None
 
 
 class IntelEventsExtractor(BaseExtractor):
@@ -553,23 +512,30 @@ class IntelEventsExtractor(BaseExtractor):
         rows = []
         seen = set()
         for r in conn.execute("SELECT * FROM intelligence_data"):
-            key = (r["source"], r["link"], r["title"])
+            link = r["link"] or ""
+            title = r["title"] or ""
+            source = r["source"] or "unknown"
+            key = (source, link, title)
             if key in seen:
                 continue
             seen.add(key)
+            fp = hashlib.sha256(f"{source}|{link}|{title}".encode()).hexdigest()[:64]
+            raw = {}
+            for k in ("summary", "ioc_value", "ioc_type", "tags", "collected_at"):
+                if k in r.keys() and r[k]:
+                    raw[k] = r[k]
             rows.append({
                 "id": str(uuid.uuid4()),
-                "source": r["source"] or "unknown",
-                "title": r["title"] or "",
-                "url": r["link"] or "",
-                "summary": "",
-                "sentiment": r["sentiment"] or "",
-                "threat_score": r["threat_score"] or 0,
-                "ioc_value": None,
-                "ioc_type": None,
-                "tags": None,
-                "collected_at": _parse_ts(r["collected_at"]) if "collected_at" in r.keys() else now_utc(),
-                "created_at": now_utc(),
+                "source": source,
+                "title": title[:500],
+                "link": link[:500] if link else None,
+                "severity": "MEDIUM",
+                "confidence": 0.5,
+                "threat_score": int(r["threat_score"] or 0) if r["threat_score"] else None,
+                "sentiment": (r["sentiment"] or "")[:20] if "sentiment" in r.keys() else None,
+                "raw_data": raw if raw else None,
+                "fingerprint": fp,
+                "created_at": _parse_ts(r["collected_at"]) if "collected_at" in r.keys() and r["collected_at"] else now_utc(),
             })
         conn.close()
         LOG.info("intel_events: %d after dedup (from %d)", len(rows), count)
@@ -605,7 +571,15 @@ def batch_insert(conn, table: str, rows: list[dict]) -> int:
     cur = conn.cursor()
     inserted = 0
     for i in range(0, len(rows), BATCH_SIZE):
-        batch = [tuple(row[c] for c in cols) for row in rows[i : i + BATCH_SIZE]]
+        batch = []
+        for row in rows[i : i + BATCH_SIZE]:
+            values = []
+            for c in cols:
+                v = row[c]
+                if isinstance(v, (dict, list)):
+                    v = psycopg2.extras.Json(v)
+                values.append(v)
+            batch.append(tuple(values))
         psycopg2.extras.execute_batch(cur, sql, batch, page_size=BATCH_SIZE)
         inserted += len(batch)
     conn.commit()
@@ -630,14 +604,13 @@ def verify(conn, result: MigrationResult) -> tuple[bool, str]:
     if pg_count < result.target_count:
         return False, f"PG has {pg_count} rows, expected ≥ {result.target_count}"
 
-    # Verify checksum of a sample
-    cur.execute(f"SELECT block_hash FROM {result.target_table} ORDER BY created_at DESC LIMIT 10")
-    sample = [r[0] for r in cur.fetchall() if r[0]]
-    if result.target_table == "audit_logs" and sample:
-        if result.rows and result.rows[-1]["block_hash"] not in sample:
+    if result.target_table == "audit_logs":
+        cur.execute("SELECT block_hash FROM audit_logs ORDER BY created_at DESC LIMIT 10")
+        sample = [r[0] for r in cur.fetchall() if r[0]]
+        if sample and result.rows and result.rows[-1]["block_hash"] not in sample:
             return False, "Audit chain tip not found in PG"
 
-    return True, f"OK — {pg_count} rows in PG, checksum matches"
+    return True, f"OK — {pg_count} rows in PG"
 
 
 # ---------------------------------------------------------------------------
@@ -659,6 +632,8 @@ def run_migration(
         pg_conn = pg_connect()
         ensure_ledger(pg_conn)
 
+    users_idmap: IDMap | None = None
+
     tables_to_migrate = [target_table] if target_table else list(EXTRACTORS.keys())
 
     for table_name in tables_to_migrate:
@@ -668,7 +643,13 @@ def run_migration(
             continue
 
         idmap = IDMap(table_name, idmap_dir)
-        result = extractor.extract(idmap)
+        # Capture the users idmap after users extraction so login_history can use it
+        if table_name == "login_history" and users_idmap is None:
+            users_idmap = IDMap("users", idmap_dir)
+        if table_name == "login_history":
+            result = extractor.extract(idmap, users_idmap=users_idmap)
+        else:
+            result = extractor.extract(idmap)
         if result is None:
             summary["tables"].append({"table": table_name, "status": "skipped"})
             continue
@@ -676,7 +657,7 @@ def run_migration(
         if dry_run:
             LOG.info("[DRY RUN] %s: would insert %d rows", table_name, result.target_count)
             for row in result.rows[:3]:
-                LOG.info("  sample: %s", {k: v for k, v in row.items() if k in ("id", "username", "action", "title")})
+                LOG.info("  sample: %s", {k: v for k, v in row.items() if k in ("id", "email", "action", "reference_number", "source")})
             summary["tables"].append({
                 "table": table_name,
                 "status": "dry_run",

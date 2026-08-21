@@ -12,6 +12,9 @@ __pycache__/
 *.sqlite
 *.sqlite3
 
+# Migration artifacts
+backend/scripts/idmap_*.json
+
 # Runtime folders
 logs/
 backup/

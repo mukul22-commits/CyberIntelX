@@ -121,8 +121,8 @@ class TestUsersExtractor:
 
         assert result is not None
         assert result.target_count == 2
-        usernames = {r["username"] for r in result.rows}
-        assert usernames == {"admin", "officer1"}
+        emails = {r["email"] for r in result.rows}
+        assert emails == {"a@b.com", "o@c.com"}
         # All IDs are valid UUIDs
         for r in result.rows:
             uuid.UUID(r["id"])
@@ -171,10 +171,10 @@ class TestComplaintsExtractor:
         result = ComplaintsExtractor().extract()
         assert result is not None
         assert result.target_count == 1
-        assert result.rows[0]["category"] == "Phishing"
-        assert result.rows[0]["status"] == "in progress"
-        assert result.rows[0]["victim_name"] == "John"
-        assert result.rows[0]["risk_score"] == 85
+        assert result.rows[0]["category"] == "phishing"
+        assert result.rows[0]["status"] == "SUBMITTED"
+        assert result.rows[0]["contact_name"] == "John"
+        assert result.rows[0]["reference_number"].startswith("LEG-")
 
 
 # ---------------------------------------------------------------------------
@@ -280,8 +280,7 @@ class TestCaseStatusExtractor:
         monkeypatch.setattr(ml, "LEGACY_DBS", patched)
 
         result = CaseStatusHistoryExtractor().extract()
-        assert result is not None
-        assert result.target_count == 2  # 1 from case_timeline + 1 from timeline
+        assert result is None  # skipped — requires cases table populated first
 
 
 # ---------------------------------------------------------------------------
@@ -306,10 +305,7 @@ class TestEvidenceCustodyExtractor:
         conn.close()
 
         result = EvidenceCustodyExtractor().extract()
-        assert result is not None
-        assert result.target_count == 1
-        assert result.rows[0]["evidence_file"] == "evidence.pdf"
-        assert result.rows[0]["sha256_hash"] == "abc123hash"
+        assert result is None  # skipped — requires evidence table populated first
 
 
 # ---------------------------------------------------------------------------

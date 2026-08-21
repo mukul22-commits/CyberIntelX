@@ -19,6 +19,11 @@ EVIDENCE_STATUS_ENUM = "evidencestatus"
 
 
 def upgrade() -> None:
+    # Create enum types before referencing them in columns.
+    postgresql.ENUM("IN_CUSTODY", "CHECKED_OUT", "RELEASED", "SEALED", name="custodystatus", create_type=False).create(op.get_bind(), checkfirst=True)
+    postgresql.ENUM("DEVICE_IMAGE", "DOCUMENT", "LOG", "MEDIA", "OTHER", name="evidencecategory", create_type=False).create(op.get_bind(), checkfirst=True)
+    postgresql.ENUM("view", "download", "analyze", "export", "denied", name="evidenceaccessaction", create_type=False).create(op.get_bind(), checkfirst=True)
+
     op.add_column(
         "evidence",
         sa.Column("evidence_number", sa.String(30), nullable=True),
@@ -27,7 +32,7 @@ def upgrade() -> None:
         "evidence",
         sa.Column(
             "custody_status",
-            sa.Enum("IN_CUSTODY", "CHECKED_OUT", "RELEASED", "SEALED", name="custodystatus"),
+            sa.Enum("IN_CUSTODY", "CHECKED_OUT", "RELEASED", "SEALED", name="custodystatus", create_type=False),
             server_default="IN_CUSTODY",
             nullable=False,
         ),
@@ -36,7 +41,7 @@ def upgrade() -> None:
         "evidence",
         sa.Column(
             "category",
-            sa.Enum("DEVICE_IMAGE", "DOCUMENT", "LOG", "MEDIA", "OTHER", name="evidencecategory"),
+            sa.Enum("DEVICE_IMAGE", "DOCUMENT", "LOG", "MEDIA", "OTHER", name="evidencecategory", create_type=False),
             server_default="OTHER",
             nullable=False,
         ),
@@ -65,21 +70,20 @@ def upgrade() -> None:
     op.alter_column("evidence", "evidence_number", nullable=False)
     op.create_index("ix_evidence_evidence_number", "evidence", ["evidence_number"], unique=True)
 
-    op.create_table(
-        "evidence_access",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
-        sa.Column("evidence_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("evidence.id"), nullable=False),
-        sa.Column("user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id"), nullable=False),
-        sa.Column(
-            "action",
-            sa.Enum("view", "download", "analyze", "export", "denied", name="evidenceaccessaction"),
-            nullable=False,
-        ),
-        sa.Column("result", sa.String(10), nullable=False),
-        sa.Column("reason", sa.String(200), nullable=True),
-        sa.Column("ip_address", sa.String(45), nullable=True),
-        sa.Column("request_id", sa.String(64), nullable=True),
-        sa.Column("accessed_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+    op.execute(
+        """
+        CREATE TABLE evidence_access (
+            id UUID PRIMARY KEY,
+            evidence_id UUID NOT NULL REFERENCES evidence(id),
+            user_id UUID NOT NULL REFERENCES users(id),
+            action evidenceaccessaction NOT NULL,
+            result VARCHAR(10) NOT NULL,
+            reason VARCHAR(200),
+            ip_address VARCHAR(45),
+            request_id VARCHAR(64),
+            accessed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )
+        """
     )
     op.create_index("ix_evidence_access_evidence_time", "evidence_access", ["evidence_id", "accessed_at"])
 
