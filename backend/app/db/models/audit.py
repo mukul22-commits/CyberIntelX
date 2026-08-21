@@ -15,7 +15,7 @@ class AuditLog(Base):
     actor_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
     actor_role = Column(String(50), nullable=True)
     action = Column(String(100), nullable=False, index=True)
-    resource_type = Column(String(50), nullable=False, index=True)
+    resource_type = Column(String(100), nullable=False, index=True)
     resource_id = Column(String(100), nullable=True, index=True)
     before = Column(JSONB, nullable=True)
     after = Column(JSONB, nullable=True)

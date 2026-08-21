@@ -8,6 +8,9 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from backend.app.core.config import get_settings
 from backend.app.db.session import Base
 
+# Import all models so Base.metadata is complete for autogenerate.
+import backend.app.db.models  # noqa: F401
+
 config = context.config
 settings = get_settings()
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL_SYNC)
