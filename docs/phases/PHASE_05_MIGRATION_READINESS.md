@@ -1,7 +1,7 @@
 # Phase 5 — Backend, Database & Core Service Migration: Readiness Report
 
-Status: **READINESS ASSESSMENT COMPLETE — implementation not started**
-Date: 2026-08-20
+Status: **IN PROGRESS — 5.2–5.7 complete, 5.1 blocked on PG install**
+Date: 2026-08-20 (updated 2026-08-21)
 Scope: controlled migration toward `Streamlit → FastAPI → Service Layer → PostgreSQL → Workers/Collectors`
 
 ---
