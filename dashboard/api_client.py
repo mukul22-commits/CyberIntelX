@@ -1,0 +1,255 @@
+"""Dashboard API client — HTTP bridge to the FastAPI backend.
+
+Used by dashboard pages that have been migrated to API-first.
+Pages still using direct SQLite calls are unaffected.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from typing import Any, Optional
+
+import requests
+
+logger = logging.getLogger(__name__)
+
+_DEFAULT_TIMEOUT = 30  # seconds
+
+
+class APIError(Exception):
+    def __init__(self, status_code: int, detail: str):
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(f"API {status_code}: {detail}")
+
+
+class CyberIntelXClient:
+    """Synchronous HTTP client for the CyberIntelX FastAPI backend.
+
+    Stores token in Streamlit session_state. Handles 401 by clearing state
+    so the login page re-renders.
+    """
+
+    def __init__(self, base_url: str, access_token: Optional[str] = None):
+        self.base_url = base_url.rstrip("/")
+        self.access_token = access_token
+        self.session = requests.Session()
+        self.session.headers["Content-Agent"] = "Dashboard/1.0"
+        if access_token:
+            self.session.headers["Authorization"] = f"Bearer {access_token}"
+
+    # ------------------------------------------------------------------
+    # Auth
+    # ------------------------------------------------------------------
+    def login(self, email: str, password: str) -> dict:
+        """Authenticate and return {access_token, refresh_token, user}."""
+        resp = self.session.post(
+            f"{self.base_url}/auth/login",
+            json={"email": email, "password": password},
+            timeout=_DEFAULT_TIMEOUT,
+        )
+        if resp.status_code == 401:
+            data = resp.json()
+            raise APIError(401, data.get("detail", "Invalid credentials"))
+        if resp.status_code == 429:
+            raise APIError(429, "Rate limited — try again later")
+        resp.raise_for_status()
+        data = resp.json()
+        self.access_token = data.get("access_token") or data.get("token")
+        if self.access_token:
+            self.session.headers["Authorization"] = f"Bearer {self.access_token}"
+        return data
+
+    def refresh_token(self, refresh_token: str) -> dict:
+        resp = self.session.post(
+            f"{self.base_url}/auth/refresh",
+            json={"refresh_token": refresh_token},
+            timeout=_DEFAULT_TIMEOUT,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        self.access_token = data.get("access_token")
+        if self.access_token:
+            self.session.headers["Authorization"] = f"Bearer {self.access_token}"
+        return data
+
+    def get_me(self) -> dict:
+        return self._get("/auth/me")
+
+    def logout(self, refresh_token: str) -> None:
+        try:
+            self._post("/auth/logout", json={"refresh_token": refresh_token})
+        except APIError:
+            pass
+
+    # ------------------------------------------------------------------
+    # Cases
+    # ------------------------------------------------------------------
+    def list_cases(self, **params) -> list[dict]:
+        return self._get("/cases/", params=params)
+
+    def get_case(self, case_id: str) -> dict:
+        return self._get(f"/cases/{case_id}")
+
+    def create_case(self, payload: dict) -> dict:
+        return self._post("/cases/", json=payload)
+
+    def assign_case(self, case_id: str, payload: dict) -> dict:
+        return self._post(f"/cases/{case_id}/assign", json=payload)
+
+    def case_timeline(self, case_id: str) -> list[dict]:
+        return self._get(f"/cases/{case_id}/timeline")
+
+    def list_officers(self) -> list[dict]:
+        return self._get("/cases/officers")
+
+    # ------------------------------------------------------------------
+    # Complaints
+    # ------------------------------------------------------------------
+    def track_complaint(self, ref: str) -> dict:
+        return self._get(f"/public/complaints/{ref}")
+
+    # ------------------------------------------------------------------
+    # Evidence
+    # ------------------------------------------------------------------
+    def list_evidence(self, case_id: str) -> list[dict]:
+        return self._get("/evidence/", params={"case_id": case_id})
+
+    # ------------------------------------------------------------------
+    # IOCs
+    # ------------------------------------------------------------------
+    def list_iocs(self, **params) -> list[dict]:
+        return self._get("/iocs/", params=params)
+
+    def search_iocs(self, q: str) -> list[dict]:
+        return self._get("/iocs/search", params={"q": q})
+
+    # ------------------------------------------------------------------
+    # Intel
+    # ------------------------------------------------------------------
+    def list_intel_events(self, **params) -> list[dict]:
+        return self._get("/intel/events", params=params)
+
+    # ------------------------------------------------------------------
+    # Alerts
+    # ------------------------------------------------------------------
+    def list_alerts(self, **params) -> list[dict]:
+        return self._get("/alerts/", params=params)
+
+    def list_alert_rules(self) -> list[dict]:
+        return self._get("/alerts/rules")
+
+    # ------------------------------------------------------------------
+    # Analytics
+    # ------------------------------------------------------------------
+    def complaints_kpis(self, days: int = 30) -> dict:
+        return self._get("/analytics/complaints", params={"days": days})
+
+    def cases_kpis(self, days: int = 30) -> dict:
+        return self._get("/analytics/cases", params={"days": days})
+
+    def ioc_kpis(self, days: int = 30) -> dict:
+        return self._get("/analytics/iocs", params={"days": days})
+
+    def officer_kpis(self, days: int = 90) -> dict:
+        return self._get("/analytics/officers", params={"days": days})
+
+    # ------------------------------------------------------------------
+    # Audit
+    # ------------------------------------------------------------------
+    def list_audit_logs(self, **params) -> list[dict]:
+        return self._get("/audit/", params=params)
+
+    def verify_audit_chain(self) -> dict:
+        return self._get("/audit/verify")
+
+    # ------------------------------------------------------------------
+    # Reports
+    # ------------------------------------------------------------------
+    def list_reports(self) -> list[dict]:
+        return self._get("/reports/")
+
+    # ------------------------------------------------------------------
+    # Admin
+    # ------------------------------------------------------------------
+    def list_users(self, **params) -> list[dict]:
+        return self._get("/admin/users", params=params)
+
+    # ------------------------------------------------------------------
+    # Internals
+    # ------------------------------------------------------------------
+    def _get(self, path: str, params: dict | None = None) -> Any:
+        return self._request("GET", path, params=params)
+
+    def _post(self, path: str, **kwargs) -> Any:
+        return self._request("POST", path, **kwargs)
+
+    def _request(self, method: str, path: str, **kwargs) -> Any:
+        url = f"{self.base_url}{path}"
+        kwargs.setdefault("timeout", _DEFAULT_TIMEOUT)
+        try:
+            resp = self.session.request(method, url, **kwargs)
+        except requests.RequestException as exc:
+            raise APIError(0, f"Connection failed: {exc}") from exc
+
+        if resp.status_code == 401:
+            self.access_token = None
+            self.session.headers.pop("Authorization", None)
+            raise APIError(401, "Session expired — please log in again")
+
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("detail", resp.text)
+            except Exception:
+                detail = resp.text
+            raise APIError(resp.status_code, detail)
+
+        if resp.status_code == 204:
+            return None
+        return resp.json()
+
+
+# ---------------------------------------------------------------------------
+# Session-state integration helpers
+# ---------------------------------------------------------------------------
+
+def get_client() -> CyberIntelXClient:
+    """Get or create the API client from Streamlit session state."""
+    import streamlit as st
+
+    client: CyberIntelXClient | None = st.session_state.get("api_client")
+    if client and client.access_token:
+        return client
+
+    base_url = st.session_state.get("api_base_url", "http://localhost:8000/api/v1")
+    token = st.session_state.get("jwt_token")
+    client = CyberIntelXClient(base_url, access_token=token)
+    st.session_state["api_client"] = client
+    return client
+
+
+def api_login(email: str, password: str) -> dict:
+    """Authenticate via API and store tokens in session state."""
+    import streamlit as st
+
+    client = CyberIntelXClient(
+        st.session_state.get("api_base_url", "http://localhost:8000/api/v1")
+    )
+    data = client.login(email, password)
+    st.session_state["jwt_token"] = client.access_token
+    st.session_state["refresh_token"] = data.get("refresh_token")
+    st.session_state["api_client"] = client
+    return data
+
+
+def is_api_available() -> bool:
+    """Quick health check to determine if the backend is reachable."""
+    import streamlit as st
+
+    base_url = st.session_state.get("api_base_url", "http://localhost:8000/api/v1")
+    health_url = base_url.replace("/api/v1", "/health")
+    try:
+        resp = requests.get(health_url, timeout=3)
+        return resp.status_code == 200
+    except Exception:
+        return False
