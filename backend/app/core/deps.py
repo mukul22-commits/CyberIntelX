@@ -18,12 +18,7 @@ ADMIN_ROLES = {"admin", "system_auditor"}
 
 
 async def _validate_live_token(db: AsyncSession, payload: dict) -> None:
-    """Reject stale/revoked tokens via the token_version claim.
-
-    Tokens issued before token_version existed (no 'ver' claim) are honored
-    during the rollout grace period; every token issued after this change
-    carries 'ver' and is checked against the users table.
-    """
+    """Reject stale/revoked tokens via the token_version claim."""
     if "ver" not in payload:
         return
     try:
@@ -37,6 +32,17 @@ async def _validate_live_token(db: AsyncSession, payload: dict) -> None:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token revoked or user inactive",
         )
+
+
+async def _authenticate(credentials: HTTPAuthorizationCredentials, db: AsyncSession) -> dict:
+    """Decode + validate token, returning the JWT payload."""
+    if credentials is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+    payload = decode_access_token(credentials.credentials)
+    if payload is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    await _validate_live_token(db, payload)
+    return payload
 
 
 async def get_current_user_optional(
@@ -66,15 +72,10 @@ async def require_officer_role(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    if credentials is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    payload = decode_access_token(credentials.credentials)
-    if payload is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    payload = await _authenticate(credentials, db)
     role = payload.get("role", "")
     if role not in OFFICER_ROLES and role not in ADMIN_ROLES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Officer role required")
-    await _validate_live_token(db, payload)
     return payload
 
 
@@ -82,15 +83,10 @@ async def require_authenticated(
     credentials: HTTPAuthorizationCredentials = Depends(security_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    if credentials is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    payload = decode_access_token(credentials.credentials)
-    if payload is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    payload = await _authenticate(credentials, db)
     role = payload.get("role", "")
     if role not in OFFICER_ROLES and role not in ADMIN_ROLES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Authenticated role required")
-    await _validate_live_token(db, payload)
     return payload
 
 
@@ -98,13 +94,36 @@ async def require_admin_role(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    if credentials is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    payload = decode_access_token(credentials.credentials)
-    if payload is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    payload = await _authenticate(credentials, db)
     role = payload.get("role", "")
     if role not in ADMIN_ROLES:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")
-    await _validate_live_token(db, payload)
     return payload
+
+
+# ---------------------------------------------------------------------------
+# RBAC-aware dependency factory
+# ---------------------------------------------------------------------------
+
+def require_permission(resource: str, action: str):
+    """Return a FastAPI dependency that checks {resource}:{action} via RBAC.
+
+    Usage in router:
+        @router.post("/", dependencies=[Depends(require_permission("cases", "create"))])
+        async def create_case(...):
+    """
+    async def _dep(
+        credentials: HTTPAuthorizationCredentials = Depends(security_scheme),
+        db: AsyncSession = Depends(get_db),
+    ) -> dict:
+        payload = await _authenticate(credentials, db)
+        user_id = payload.get("sub")
+        if not user_id:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+
+        from backend.app.services.rbac import RBACService
+        rabc = RBACService(db)
+        await rabc.require_permission(uuid.UUID(user_id), resource, action)
+        return payload
+
+    return _dep

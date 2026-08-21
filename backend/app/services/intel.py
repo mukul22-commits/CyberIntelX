@@ -17,6 +17,8 @@ from backend.app.db.models.iocs import IOC
 from backend.app.models.enums import CollectorStatus, IOCSeverity
 from backend.app.services.evidence import DOMAIN_RE, IPV4_RE
 from backend.app.services.iocs import IOCService
+from backend.app.services.scoring import calculate_threat_score
+from backend.app.services.sentiment import analyze_sentiment
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +54,12 @@ class IntelService:
     ) -> IntelEvent | None:
         if isinstance(severity, str):
             severity = IOCSeverity(severity)
+
+        if threat_score is None:
+            threat_score = calculate_threat_score(title, link or "", source)
+        if sentiment is None:
+            sentiment = analyze_sentiment(title)
+
         fingerprint = self._fingerprint(source, link or title)
         existing = await self._find_by_fingerprint(fingerprint)
         if existing:

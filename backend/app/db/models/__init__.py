@@ -7,5 +7,6 @@ from backend.app.db.models.evidence import Evidence
 from backend.app.db.models.evidence_security import EvidenceAccess, EvidenceCustody, EvidenceExamination
 from backend.app.db.models.intel import CollectorRun, IntelEvent
 from backend.app.db.models.iocs import IOC, IOCEnrichment, IOCReputation
+from backend.app.db.models.rbac import RBACPermission, RBACRole, RBACRolePermission, RBACUserRole
 from backend.app.db.models.reports import Report
 from backend.app.db.models.users import RefreshToken, User
