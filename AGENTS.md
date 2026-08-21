@@ -4,7 +4,7 @@
 
 This repo contains **two separate applications** that must not be confused:
 
-- **Streamlit dashboard** — the primary working system. Entry: `dashboard/app.py`. Uses SQLite. All business logic lives in `processing/` and `collectors/`.
+- **Streamlit dashboard** — the primary working system. Entry: `dashboard/app.py`. Uses SQLite (legacy) or FastAPI backend via `dashboard/api_client.py` when `MIGRATION_MODE=true`. All business logic lives in `processing/` and `collectors/`.
 - **FastAPI backend** — newer API layer. Entry: `backend/app/main.py`. Uses PostgreSQL (async). Has its own `backend/requirements.txt`. Migrations via `backend/alembic/`.
 
 They share **no code paths** at runtime. Do not import between them.
@@ -77,3 +77,16 @@ The FastAPI backend uses PostgreSQL — a completely separate datastore.
 - No linting, formatting, or type-checking config exists. No CI pipeline. If you add tooling, document it here.
 - CI gate (Phase 4, task 4.13.20): `.github/workflows/ci.yml` runs the backend pytest suite (includes all ST-* security test files), `pip-audit -r backend/requirements.txt --fail-on=high`, frontend `npm run build`, and `npm audit --audit-level=high`. Both `requirements.txt` files are fully pinned (`==`), serving as the lockfile — there is no separate `requirements.lock`.
 - `tests/` and `scripts/` at root are empty placeholders (`.gitkeep` only).
+
+## Phase 5 Progress
+
+- **5.1**: PG install blocked on UAC elevation. Bootstrap SQL ready at `backend/scripts/bootstrap.sql`.
+- **5.2**: Model/alembic reconciliation complete (31 tables registered, migration 014 drift fix, alembic.ini credential removed).
+- **5.3**: Legacy migration tool at `backend/scripts/migrate_legacy.py` — 7 extractors (users/sessions/audit/complaints/timeline/custody/intel), ID INT→UUID mapping, dry-run, checksum, ledger table. Run with `--dry-run` first.
+- **5.4**: Scoring (`services/scoring.py`), sentiment (`services/sentiment.py`), RBAC (`db/models/rbac.py`, `alembic/015_rbac.py`, `services/rbac.py`, `core/rbac_data.py`, `core/deps.py::require_permission`). 6 roles with fine-grained permission matrix.
+- **5.5**: Officers listing endpoint at `GET /cases/officers`.
+- **5.6**: Dashboard API client (`dashboard/api_client.py`) + JWT login mode + MIGRATION_MODE toggle.
+- **5.7**: Executive dashboard pilot migrated to API-first with legacy fallback.
+- **5.8**: Validation — 197 tests pass, 31 tables registered, 15-migration chain valid, no orphans.
+- **5.9**: Dashboard migration tracker at `docs/phases/PHASE_05_DASHBOARD_MIGRATION.md`.
+- **Blocked**: 5.1 PG install (user must run elevated installer command).
