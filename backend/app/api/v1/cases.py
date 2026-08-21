@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.deps import require_officer_role
 from backend.app.core.rate_limit import limiter, rate_limit
 from backend.app.db.session import get_db
-from backend.app.models.enums import CasePriority, CaseStatus, ComplaintCategory
+from backend.app.models.enums import CasePriority, CaseStatus, ComplaintCategory, UserRole
 from backend.app.services.audit import AuditService, client_ip
+from backend.app.services.auth import AuthService
 from backend.app.services.cases import CaseError, CaseService
 
 logger = logging.getLogger(__name__)
@@ -361,4 +362,43 @@ async def get_timeline(
             is_internal=e.get("is_internal"),
         )
         for e in events
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Officers listing for case assignment
+# ---------------------------------------------------------------------------
+
+class OfficerSummary(BaseModel):
+    id: str
+    full_name: str
+    email: str
+    role: str
+    designation: Optional[str] = None
+
+
+_OFFICER_ROLES = {UserRole.OFFICER, UserRole.INVESTIGATOR, UserRole.ANALYST, UserRole.SUPERVISOR}
+
+
+@router.get(
+    "/officers",
+    response_model=list[OfficerSummary],
+    summary="List active officers available for case assignment",
+)
+async def list_officers(
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    users = await service.list_users(active_only=True)
+    return [
+        OfficerSummary(
+            id=str(u.id),
+            full_name=u.full_name,
+            email=u.email,
+            role=u.role.value,
+            designation=u.designation,
+        )
+        for u in users
+        if u.role in _OFFICER_ROLES
     ]
