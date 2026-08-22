@@ -14,10 +14,12 @@ from backend.app.api.v1.audit import router as audit_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.cases import router as cases_router
 from backend.app.api.v1.complaints import router as complaints_router
+from backend.app.api.v1.complaints_internal import router as complaints_internal_router
 from backend.app.api.v1.evidence import router as evidence_router
 from backend.app.api.v1.iocs import router as iocs_router
 from backend.app.api.v1.intel import router as intel_router
 from backend.app.api.v1.reports import router as reports_router
+from backend.app.api.v1.threat_monitoring import router as threat_monitoring_router
 from backend.app.core.config import get_settings
 from backend.app.core.metrics import MetricsMiddleware, render_metrics
 from backend.app.core.rate_limit import limiter
@@ -65,6 +67,8 @@ def create_app() -> FastAPI:
     api_router.include_router(intel_router, prefix="/intel", tags=["intel"])
     api_router.include_router(reports_router, prefix="/reports", tags=["reports"])
     api_router.include_router(complaints_router, prefix="/public", tags=["public-complaints"])
+    api_router.include_router(complaints_internal_router, prefix="/complaints", tags=["complaints"])
+    api_router.include_router(threat_monitoring_router, prefix="/threat-monitoring", tags=["threat-monitoring"])
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
     @app.get("/health")

@@ -104,7 +104,63 @@ class CyberIntelXClient:
         return self._get("/cases/officers")
 
     # ------------------------------------------------------------------
-    # Complaints
+    # Complaints (internal — officer/admin)
+    # ------------------------------------------------------------------
+    def list_complaints(self, **params) -> list[dict]:
+        return self._get("/complaints/", params=params)
+
+    def get_complaint(self, complaint_id: str) -> dict:
+        return self._get(f"/complaints/{complaint_id}")
+
+    def update_complaint_status(self, complaint_id: str, payload: dict) -> dict:
+        return self._put(f"/complaints/{complaint_id}/status", json=payload)
+
+    def assign_complaint(self, complaint_id: str, payload: dict) -> dict:
+        return self._put(f"/complaints/{complaint_id}/assign", json=payload)
+
+    def update_complaint_notes(self, complaint_id: str, payload: dict) -> dict:
+        return self._put(f"/complaints/{complaint_id}/notes", json=payload)
+
+    def complaint_timeline(self, complaint_id: str) -> list[dict]:
+        return self._get(f"/complaints/{complaint_id}/timeline")
+
+    def add_complaint_update(self, complaint_id: str, payload: dict) -> dict:
+        return self._post(f"/complaints/{complaint_id}/updates", json=payload)
+
+    def complaint_summary(self) -> dict:
+        return self._get("/complaints/summary")
+
+    def complaint_evidence(self, complaint_id: str) -> list[dict]:
+        return self._get(f"/complaints/{complaint_id}/evidence")
+
+    def download_complaint_evidence(self, complaint_id: str, file_index: int) -> bytes:
+        """Download raw evidence bytes from the backend."""
+        url = f"{self.base_url}/complaints/{complaint_id}/evidence/{file_index}/download"
+        try:
+            resp = self.session.get(url, timeout=_DEFAULT_TIMEOUT, stream=True)
+        except requests.RequestException as exc:
+            raise APIError(0, f"Connection failed: {exc}") from exc
+        if resp.status_code == 401:
+            raise APIError(401, "Session expired")
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("detail", resp.text)
+            except Exception:
+                detail = resp.text
+            raise APIError(resp.status_code, detail)
+        return resp.content
+
+    # ------------------------------------------------------------------
+    # Threat monitoring
+    # ------------------------------------------------------------------
+    def list_threat_feed(self, **params) -> list[dict]:
+        return self._get("/threat-monitoring/feed", params=params)
+
+    def threat_feed_summary(self) -> dict:
+        return self._get("/threat-monitoring/feed/summary")
+
+    # ------------------------------------------------------------------
+    # Complaints (public)
     # ------------------------------------------------------------------
     def track_complaint(self, ref: str) -> dict:
         return self._get(f"/public/complaints/{ref}")
@@ -175,6 +231,15 @@ class CyberIntelXClient:
     def list_users(self, **params) -> list[dict]:
         return self._get("/admin/users", params=params)
 
+    def create_user(self, payload: dict) -> dict:
+        return self._post("/admin/users", json=payload)
+
+    def update_user(self, user_id: str, payload: dict) -> dict:
+        return self._put(f"/admin/users/{user_id}", json=payload)
+
+    def reset_user_password(self, user_id: str, payload: dict) -> dict:
+        return self._post(f"/admin/users/{user_id}/reset-password", json=payload)
+
     # ------------------------------------------------------------------
     # Internals
     # ------------------------------------------------------------------
@@ -183,6 +248,12 @@ class CyberIntelXClient:
 
     def _post(self, path: str, **kwargs) -> Any:
         return self._request("POST", path, **kwargs)
+
+    def _put(self, path: str, **kwargs) -> Any:
+        return self._request("PUT", path, **kwargs)
+
+    def _delete(self, path: str, **kwargs) -> Any:
+        return self._request("DELETE", path, **kwargs)
 
     def _request(self, method: str, path: str, **kwargs) -> Any:
         url = f"{self.base_url}{path}"

@@ -12,6 +12,8 @@ direct SQLite access to the FastAPI backend API.
 | Executive Dashboard | `executive_dashboard.py` | `/analytics/complaints`, `/analytics/cases`, `/analytics/iocs` | **Done** |
 | Login | `login.py` | `/auth/login` (JWT) | **Done** |
 | Logout | `logout.py` | `/auth/logout` | **Done** |
+| Officer Management | `officer_management.py` | `/admin/users`, `/cases/officers` | **Done (Wave 2)** |
+| Officer Portal | `officer_portal.py` | `/complaints/`, `/complaints/{id}/status`, `/complaints/{id}/notes`, `/complaints/{id}/evidence` | **Done (Wave 2)** |
 
 ### Not Yet Migrated (still direct SQLite)
 
@@ -21,27 +23,9 @@ To migrate: replace `processing.xxx` calls with `get_client().method()`, add
 
 | Page | Module | SQLite Source | Target API |
 |------|--------|---------------|-----------|
-| Case Command Center | `case_command_center.py` | complaints.db | `/cases/`, `/analytics/cases` |
-| Complaint Analytics | `complaint_analytics.py` | complaints.db | `/analytics/complaints` |
-| Investigation Panel | `investigation_panel.py` | complaints.db | `/cases/{id}/timeline`, `/evidence/` |
-| Case Timeline | `case_timeline_dashboard.py` | complaints.db, timeline.db | `/cases/{id}/timeline` |
-| Chain of Custody | `chain_of_custody_dashboard.py` | chain_of_custody.db | `/evidence/{id}/custody` |
-| Officer Assignment | `officer_assignment_dashboard.py` | officers.db | `/cases/officers` |
-| Officer Management | `officer_management.py` | officers.db, users.db | `/admin/users` |
-| Alert Center | `alert_center.py` | — | `/alerts/` |
-| Alert Engine | `alert_engine_dashboard.py` | — | `/alerts/rules`, `/alerts/evaluate` |
-| IOC Enrichment | `ioc_enrichment_dashboard.py` | cybercrime.db | `/iocs/{id}/enrich` |
-| IOC Reputation | `ioc_reputation_dashboard.py` | cybercrime.db | `/iocs/{id}/reputation` |
-| IOC Correlation | `ioc_correlation_dashboard.py` | cybercrime.db | `/intel/correlate` |
-| Threat Monitor | `threat_monitoring_dashboard.py` | threat_monitoring.db | `/intel/events` |
-| Live Threat Feed | `live_threat_feed.py` | cybercrime.db | `/intel/events` |
-| Intelligence Score | `intelligence_score_dashboard.py` | cybercrime.db | `/analytics/iocs` |
-| Cyber Fusion Center | `cyber_fusion_center.py` | cybercrime.db | `/intel/events`, `/iocs/` |
-| Report Center | `report_center.py` | reports.db | `/reports/` |
-| Report Generator | `report_generator.py` | complaints.db | `/reports/` (POST) |
-| My Complaints | `my_complaints.py` | complaints.db | `/public/complaints/{ref}` |
-| Track Complaint | `track_complaint.py` | complaints.db | `/public/complaints/{ref}` |
 | Complaint Form | `complaint_form.py` | complaints.db | `/public/complaints` (POST) |
+| Officer Assignment Center | `officer_assignment_dashboard.py` | officers.db | `/cases/officers` |
+| Officer Management | `officer_management.py` | officers.db, users.db | `/admin/users` |
 
 ### Pages Without Backend Equivalent (new API needed)
 
