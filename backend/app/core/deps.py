@@ -106,24 +106,30 @@ async def require_admin_role(
 # ---------------------------------------------------------------------------
 
 def require_permission(resource: str, action: str):
-    """Return a FastAPI dependency that checks {resource}:{action} via RBAC.
+    """Return a FastAPI dependency that checks ``{resource}:{action}``.
 
-    Usage in router:
+    Enforcement uses the versioned role→permission matrix in
+    ``backend/app/core/rbac_data.py``. The JWT role is trusted only after
+    ``_validate_live_token`` has confirmed the token version, so role changes
+    invalidate outstanding tokens.
+
+    Usage in a router:
         @router.post("/", dependencies=[Depends(require_permission("cases", "create"))])
         async def create_case(...):
     """
+    from backend.app.core.rbac_data import role_has_permission
+
     async def _dep(
         credentials: HTTPAuthorizationCredentials = Depends(security_scheme),
         db: AsyncSession = Depends(get_db),
     ) -> dict:
         payload = await _authenticate(credentials, db)
-        user_id = payload.get("sub")
-        if not user_id:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
-
-        from backend.app.services.rbac import RBACService
-        rabc = RBACService(db)
-        await rabc.require_permission(uuid.UUID(user_id), resource, action)
+        role = payload.get("role", "")
+        if not role_has_permission(role, resource, action):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Permission denied: {resource}:{action}",
+            )
         return payload
 
     return _dep

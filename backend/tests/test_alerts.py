@@ -235,3 +235,127 @@ async def test_rule_upsert_by_name(client: AsyncClient, db_session):
     rules = await client.get("/api/v1/alerts/rules", headers=headers["officer"])
     matching = [r for r in rules.json() if r["name"] == "named-rule"]
     assert len(matching) == 1
+
+
+@pytest.mark.asyncio
+async def test_dismiss_alert(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    await _create_rule(client, headers["admin"])
+    created = await _evaluate(client, headers["admin"])
+    alert_id = created[0]["id"]
+
+    # Dismiss the alert
+    dismissed = await client.post(
+        f"/api/v1/alerts/{alert_id}/dismiss",
+        json={"reason": "False positive"},
+        headers=headers["officer"],
+    )
+    assert dismissed.status_code == 200
+    assert dismissed.json()["status"] == "DISMISSED"
+
+    # Verify it appears in dismissed filter
+    filtered = await client.get("/api/v1/alerts?status=DISMISSED", headers=headers["officer"])
+    assert len(filtered.json()) == 1
+    assert filtered.json()[0]["id"] == alert_id
+
+    # Dismissed alert cannot be acknowledged
+    ack = await client.post(f"/api/v1/alerts/{alert_id}/acknowledge", headers=headers["officer"])
+    assert ack.status_code == 400  # Invalid transition
+
+
+@pytest.mark.asyncio
+async def test_assign_alert(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    await _create_rule(client, headers["admin"])
+    created = await _evaluate(client, headers["admin"])
+    alert_id = created[0]["id"]
+
+    # Get officer user ID
+    me = await client.get("/api/v1/auth/me", headers=headers["officer"])
+    officer_id = me.json()["id"]
+
+    # Assign alert to officer
+    assigned = await client.post(
+        f"/api/v1/alerts/{alert_id}/assign",
+        json={"user_id": officer_id},
+        headers=headers["officer"],
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()["assigned_to"] == officer_id
+
+    # Verify assignment appears in list
+    alerts = await client.get("/api/v1/alerts", headers=headers["officer"])
+    assert alerts.json()[0]["assigned_to"] == officer_id
+
+
+@pytest.mark.asyncio
+async def test_alert_stats(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    await _create_rule(client, headers["admin"])
+    await _evaluate(client, headers["admin"])
+
+    stats = await client.get("/api/v1/alerts/stats/summary", headers=headers["officer"])
+    assert stats.status_code == 200
+    data = stats.json()
+    assert data["total"] >= 1
+    assert "by_status" in data
+    assert "by_severity" in data
+    assert "NEW" in data["by_status"]
+    assert "CRITICAL" in data["by_severity"]
+
+
+@pytest.mark.asyncio
+async def test_invalid_alert_id(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    fake_id = "00000000-0000-0000-0000-000000000000"
+
+    for endpoint in ["acknowledge", "resolve", "dismiss", "assign"]:
+        if endpoint == "dismiss":
+            resp = await client.post(f"/api/v1/alerts/{fake_id}/{endpoint}", json={"reason": "test"}, headers=headers["officer"])
+        elif endpoint == "assign":
+            resp = await client.post(f"/api/v1/alerts/{fake_id}/{endpoint}", json={"user_id": fake_id}, headers=headers["officer"])
+        else:
+            resp = await client.post(f"/api/v1/alerts/{fake_id}/{endpoint}", headers=headers["officer"])
+        assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_alert_list_pagination(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    await _create_rule(client, headers["admin"])
+
+    # Create multiple alerts
+    for i in range(5):
+        await _evaluate(client, headers["admin"], value=f"test{i}.example.com")
+
+    # Test pagination
+    page1 = await client.get("/api/v1/alerts?limit=2&offset=0", headers=headers["officer"])
+    assert page1.status_code == 200
+    assert len(page1.json()) == 2
+
+    page2 = await client.get("/api/v1/alerts?limit=2&offset=2", headers=headers["officer"])
+    assert page2.status_code == 200
+    assert len(page2.json()) == 2
+
+    # No overlap
+    page1_ids = {a["id"] for a in page1.json()}
+    page2_ids = {a["id"] for a in page2.json()}
+    assert page1_ids.isdisjoint(page2_ids)
+
+
+@pytest.mark.asyncio
+async def test_alert_list_filters(client: AsyncClient, db_session):
+    headers = await _setup(client, db_session)
+    await _create_rule(client, headers["admin"])
+    await _evaluate(client, headers["admin"], severity="HIGH")
+    await _evaluate(client, headers["admin"], severity="CRITICAL")
+
+    # Filter by severity
+    critical = await client.get("/api/v1/alerts?severity=CRITICAL", headers=headers["officer"])
+    assert critical.status_code == 200
+    assert all(a["severity"] == "CRITICAL" for a in critical.json())
+
+    # Filter by status
+    new_alerts = await client.get("/api/v1/alerts?status=NEW", headers=headers["officer"])
+    assert new_alerts.status_code == 200
+    assert all(a["status"] == "NEW" for a in new_alerts.json())

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core.deps import require_officer_role
+from backend.app.core.deps import require_officer_role, require_permission
 from backend.app.core.rate_limit import limiter, rate_limit
 from backend.app.db.session import get_db
 from backend.app.models.enums import CasePriority, CaseStatus, ComplaintCategory, UserRole
@@ -114,6 +114,7 @@ def _handle_case_error(exc: CaseError):
     response_model=CaseDetailResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a case (officer/admin)",
+    dependencies=[Depends(require_permission("cases", "create"))],
 )
 @limiter.limit(rate_limit("OFFICER_RATE_LIMIT"))
 async def create_case(
@@ -171,6 +172,45 @@ async def list_cases(
         assigned_to_me=assigned_to_me,
     )
     return [_to_summary(c) for c in cases]
+
+
+# ---------------------------------------------------------------------------
+# Officers listing for case assignment (must be before /{case_id})
+# ---------------------------------------------------------------------------
+
+class OfficerSummary(BaseModel):
+    id: str
+    full_name: str
+    email: str
+    role: str
+    designation: Optional[str] = None
+
+
+_OFFICER_ROLES = {UserRole.OFFICER, UserRole.INVESTIGATOR, UserRole.ANALYST, UserRole.SUPERVISOR}
+
+
+@router.get(
+    "/officers",
+    response_model=list[OfficerSummary],
+    summary="List active officers available for case assignment",
+)
+async def list_officers(
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AuthService(db)
+    users = await service.list_users(active_only=True)
+    return [
+        OfficerSummary(
+            id=str(u.id),
+            full_name=u.full_name,
+            email=u.email,
+            role=u.role.value,
+            designation=u.designation,
+        )
+        for u in users
+        if u.role in _OFFICER_ROLES
+    ]
 
 
 @router.get(
@@ -302,6 +342,7 @@ async def list_notes(
     "/{case_id}/status",
     response_model=CaseDetailResponse,
     summary="Transition a case status (validated)",
+    dependencies=[Depends(require_permission("cases", "update"))],
 )
 async def change_status(
     request: Request,
@@ -362,43 +403,4 @@ async def get_timeline(
             is_internal=e.get("is_internal"),
         )
         for e in events
-    ]
-
-
-# ---------------------------------------------------------------------------
-# Officers listing for case assignment
-# ---------------------------------------------------------------------------
-
-class OfficerSummary(BaseModel):
-    id: str
-    full_name: str
-    email: str
-    role: str
-    designation: Optional[str] = None
-
-
-_OFFICER_ROLES = {UserRole.OFFICER, UserRole.INVESTIGATOR, UserRole.ANALYST, UserRole.SUPERVISOR}
-
-
-@router.get(
-    "/officers",
-    response_model=list[OfficerSummary],
-    summary="List active officers available for case assignment",
-)
-async def list_officers(
-    current: dict = Depends(require_officer_role),
-    db: AsyncSession = Depends(get_db),
-):
-    service = AuthService(db)
-    users = await service.list_users(active_only=True)
-    return [
-        OfficerSummary(
-            id=str(u.id),
-            full_name=u.full_name,
-            email=u.email,
-            role=u.role.value,
-            designation=u.designation,
-        )
-        for u in users
-        if u.role in _OFFICER_ROLES
-    ]
+]

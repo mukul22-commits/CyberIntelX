@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type ComplaintsKpis, type CasesKpis, type IocKpis, type OfficerKpi } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { Card, PageHeader, Status } from '../components/ui'
 
 function KpiCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
@@ -15,8 +17,7 @@ function Distribution({ title, data }: { title: string; data: Record<string, num
   const entries = Object.entries(data).sort((a, b) => b[1] - a[1])
   const max = Math.max(1, ...entries.map(([, v]) => v))
   return (
-    <div className="card">
-      <h3>{title}</h3>
+    <Card title={title}>
       {entries.length === 0 ? (
         <p className="muted">No data</p>
       ) : (
@@ -32,18 +33,25 @@ function Distribution({ title, data }: { title: string; data: Record<string, num
           ))}
         </ul>
       )}
-    </div>
+    </Card>
   )
 }
 
 export default function Dashboard() {
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const [complaints, setComplaints] = useState<ComplaintsKpis | null>(null)
   const [cases, setCases] = useState<CasesKpis | null>(null)
   const [iocs, setIocs] = useState<IocKpis | null>(null)
   const [officers, setOfficers] = useState<OfficerKpi[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    if (!isAdmin) {
+      setLoading(false)
+      return
+    }
     Promise.all([
       api.get<ComplaintsKpis>('/analytics/complaints'),
       api.get<CasesKpis>('/analytics/cases'),
@@ -57,28 +65,38 @@ export default function Dashboard() {
         setOfficers(o.officers)
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load metrics'))
-  }, [])
+      .finally(() => setLoading(false))
+  }, [isAdmin])
 
-  if (error) {
-    return <p className="error">{error}</p>
+  if (!isAdmin) {
+    return (
+      <div>
+        <PageHeader title="Dashboard" />
+        <Card>
+          <p>Welcome, <strong>{user?.full_name}</strong> ({user?.role}).</p>
+          <p className="muted">Analytics KPIs are available to admin users. Use the sidebar to access Cases, Complaints, Threat Intel, IOCs, and Alerts.</p>
+        </Card>
+      </div>
+    )
   }
-  if (!complaints || !cases || !iocs) {
-    return <p className="muted">Loading metrics…</p>
-  }
+
+  if (loading) return <Status loading />
+  if (error) return <Status error={error} />
+  if (!complaints || !cases || !iocs) return <Status empty emptyText="No analytics data available." />
+
+  const today = new Date().toISOString().slice(0, 10)
+  const newToday = complaints.daily_trend[today] ?? 0
 
   return (
     <div className="dashboard">
+      <PageHeader title="Dashboard" />
       <div className="kpi-row">
         <KpiCard label="Total Complaints" value={complaints.total} sub="all time" />
-        <KpiCard label="New Complaints (30d)" value={complaints.daily_trend[Object.keys(complaints.daily_trend)[0]] ?? 0} sub="today" />
+        <KpiCard label="New Complaints (today)" value={newToday} sub={`${complaints.window_days}d window`} />
         <KpiCard label="Open Cases" value={cases.open} sub={`${cases.total} total`} />
         <KpiCard label="Closed Cases" value={cases.closed} />
-        <KpiCard
-          label="MTTR"
-          value={cases.mttr_days === null ? '—' : `${cases.mttr_days}d`}
-          sub={`SLA target ${cases.sla_target_days}d`}
-        />
-        <KpiCard label="IOCs Tracked" value={iocs.total} sub={`${iocs.new_in_window} new in 30d`} />
+        <KpiCard label="MTTR" value={cases.mttr_days === null ? '—' : `${cases.mttr_days}d`} sub={`SLA target ${cases.sla_target_days}d`} />
+        <KpiCard label="IOCs Tracked" value={iocs.total} sub={`${iocs.new_in_window} new in ${complaints.window_days}d`} />
       </div>
 
       <div className="grid">
@@ -88,34 +106,30 @@ export default function Dashboard() {
         <Distribution title="IOCs by Severity" data={iocs.by_severity} />
       </div>
 
-      <div className="card">
-        <h3>Officer Performance</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Officer</th>
-              <th>Assigned</th>
-              <th>Open</th>
-              <th>Resolved</th>
-              <th>SLA Hit Rate</th>
-            </tr>
-          </thead>
-          <tbody>
-            {officers?.map((o) => (
-              <tr key={o.officer_id}>
-                <td>
-                  {o.full_name}
-                  <span className="muted"> · {o.email}</span>
-                </td>
-                <td>{o.total_assigned}</td>
-                <td>{o.open}</td>
-                <td>{o.resolved}</td>
-                <td>{o.sla_hit_rate === null ? '—' : `${Math.round(o.sla_hit_rate * 100)}%`}</td>
+      <Card title="Officer Performance">
+        {!officers || officers.length === 0 ? (
+          <p className="muted">No officer data.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Officer</th><th>Assigned</th><th>Open</th><th>Resolved</th><th>SLA Hit Rate</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {officers.map((o) => (
+                <tr key={o.officer_id}>
+                  <td>{o.full_name}<span className="muted"> · {o.email}</span></td>
+                  <td>{o.total_assigned}</td>
+                  <td>{o.open}</td>
+                  <td>{o.resolved}</td>
+                  <td>{o.sla_hit_rate === null ? '—' : `${Math.round(o.sla_hit_rate * 100)}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
     </div>
   )
 }

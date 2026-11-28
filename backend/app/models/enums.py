@@ -187,6 +187,7 @@ class AlertStatus(str, enum.Enum):
     SEEN = "SEEN"
     ACKNOWLEDGED = "ACKNOWLEDGED"
     RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
 
 
 class AlertChannel(str, enum.Enum):
@@ -202,7 +203,19 @@ class ReportStatus(str, enum.Enum):
     FAILED = "FAILED"
 
 
-REPORT_TYPES: list[str] = ["complaints_csv", "cases_csv", "iocs_csv"]
+REPORT_TYPES: list[str] = [
+    "complaints_csv",
+    "complaints_pdf",
+    "cases_csv",
+    "cases_pdf",
+    "iocs_csv",
+    "iocs_pdf",
+]
+
+
+class ReportFormat(str, enum.Enum):
+    CSV = "csv"
+    PDF = "pdf"
 
 
 ENRICHMENT_PROVIDERS: list[str] = ["virustotal", "nvd", "geoip"]

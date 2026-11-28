@@ -11,7 +11,7 @@ from backend.app.core.rate_limit import limiter, rate_limit
 from backend.app.db.session import get_db
 from backend.app.models.enums import IOCSeverity, IOCType, IOCVerdict
 from backend.app.services.audit import AuditService, client_ip
-from backend.app.services.iocs import IOCError, IOCRateLimitError, IOCService
+from backend.app.services.iocs import IOCError, IOCRateLimitError, IOCAuthError, IOCService
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -245,6 +245,10 @@ async def delete_ioc(
     logger.info("IOC %s deleted by %s", ioc_id, current.get("sub"))
 
 
+class EnrichIOCRequest(BaseModel):
+    use_live_providers: bool = False
+
+
 @router.post(
     "/{ioc_id}/enrich",
     response_model=ReputationResponse,
@@ -252,14 +256,59 @@ async def delete_ioc(
 )
 async def enrich_ioc(
     ioc_id: uuid.UUID,
+    request: Request,
     current: dict = Depends(require_officer_role),
     db: AsyncSession = Depends(get_db),
 ):
     service = IOCService(db)
     try:
-        reputation = await service.enrich(ioc_id)
+        reputation = await service.enrich_ioc(ioc_id, use_live_providers=True)
+    except IOCAuthError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except IOCError as exc:
         raise _handle_ioc_error(exc)
     await db.commit()
-    logger.info("IOC %s enriched by %s (verdict=%s)", ioc_id, current.get("sub"), reputation.verdict.value)
+    logger.info(
+        "IOC %s enriched by %s (verdict=%s, live=%s)",
+        ioc_id,
+        current.get("sub"),
+        reputation.verdict.value,
+        reputation.raw_data.get("non_authoritative", False) if reputation.raw_data else False,
+    )
+    return _to_reputation_response(reputation)
+
+
+@router.post(
+    "/{ioc_id}/enrich/manual",
+    response_model=ReputationResponse,
+    summary="Run enrichment with optional live providers",
+)
+async def enrich_ioc_manual(
+    ioc_id: uuid.UUID,
+    payload: EnrichIOCRequest,
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    """Enrich an IOC allowing the caller to opt-in to live providers.
+
+    If ``use_live_providers`` is True and the provider has valid API
+    credentials (e.g. ``VT_API_KEY``), the real external API is called.
+    Otherwise the result is clearly labelled ``non_authoritative``.
+    """
+    service = IOCService(db)
+    try:
+        reputation = await service.enrich_ioc(ioc_id, use_live_providers=payload.use_live_providers)
+    except IOCAuthError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except IOCError as exc:
+        raise _handle_ioc_error(exc)
+    await db.commit()
+    logger.info(
+        "IOC %s enriched by %s (verdict=%s, live=%s, non_auth=%s)",
+        ioc_id,
+        current.get("sub"),
+        reputation.verdict.value,
+        payload.use_live_providers,
+        reputation.raw_data.get("non_authoritative", False) if reputation.raw_data else False,
+    )
     return _to_reputation_response(reputation)

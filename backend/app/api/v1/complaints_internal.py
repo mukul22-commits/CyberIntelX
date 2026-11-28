@@ -17,7 +17,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.config import get_settings
-from backend.app.core.deps import require_officer_role
+from backend.app.core.deps import require_officer_role, require_permission
 from backend.app.core.rate_limit import limiter, rate_limit
 from backend.app.db.models.complaints import Complaint, ComplaintAuditLog, ComplaintUpdate
 from backend.app.db.models.users import User
@@ -218,6 +218,7 @@ async def get_complaint(
     "/{complaint_id}/status",
     response_model=ComplaintInternalResponse,
     summary="Update complaint status (validated transitions)",
+    dependencies=[Depends(require_permission("complaints", "update"))],
 )
 async def update_complaint_status(
     request: Request,
@@ -318,6 +319,7 @@ async def assign_complaint(
     "/{complaint_id}/notes",
     response_model=ComplaintInternalResponse,
     summary="Update internal investigation notes on a complaint",
+    dependencies=[Depends(require_permission("complaints", "update"))],
 )
 async def update_complaint_notes(
     request: Request,

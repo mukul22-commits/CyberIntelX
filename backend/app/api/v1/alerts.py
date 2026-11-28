@@ -3,7 +3,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import require_admin_role, require_officer_role
@@ -64,6 +64,7 @@ class AlertResponse(BaseModel):
     channels: list[str] = []
     hit_count: int
     created_at: str
+    assigned_to: Optional[str] = None
 
 
 class EvaluateRequest(BaseModel):
@@ -109,6 +110,7 @@ def _to_alert_response(alert, rule_name: Optional[str] = None) -> AlertResponse:
         channels=alert.channels or [],
         hit_count=alert.hit_count,
         created_at=alert.created_at.isoformat(),
+        assigned_to=str(alert.assigned_to) if alert.assigned_to else None,
     )
 
 
@@ -281,6 +283,7 @@ async def acknowledge_alert(
 
 @router.post("/{alert_id}/resolve", response_model=AlertResponse, summary="Resolve an alert")
 async def resolve_alert(
+    request: Request,
     alert_id: uuid.UUID,
     current: dict = Depends(require_officer_role),
     db: AsyncSession = Depends(get_db),
@@ -290,6 +293,83 @@ async def resolve_alert(
         alert = await service.mark_status(alert_id, AlertStatus.RESOLVED)
     except AlertError as exc:
         raise _handle_alert_error(exc)
+    await AuditService(db).record(
+        action="alert.resolve",
+        resource_type="alert",
+        resource_id=str(alert_id),
+        actor=current,
+        after={"status": AlertStatus.RESOLVED.value},
+        ip_address=client_ip(request),
+    )
     await db.commit()
     logger.info("Alert %s resolved by %s", alert_id, current.get("sub"))
     return _to_alert_response(alert)
+
+
+class DismissRequest(BaseModel):
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+@router.post("/{alert_id}/dismiss", response_model=AlertResponse, summary="Dismiss an alert")
+async def dismiss_alert(
+    request: Request,
+    alert_id: uuid.UUID,
+    payload: DismissRequest,
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AlertService(db)
+    try:
+        alert = await service.mark_status(alert_id, AlertStatus.DISMISSED)
+    except AlertError as exc:
+        raise _handle_alert_error(exc)
+    await AuditService(db).record(
+        action="alert.dismiss",
+        resource_type="alert",
+        resource_id=str(alert_id),
+        actor=current,
+        after={"status": AlertStatus.DISMISSED.value, "reason": payload.reason},
+        ip_address=client_ip(request),
+    )
+    await db.commit()
+    logger.info("Alert %s dismissed by %s", alert_id, current.get("sub"))
+    return _to_alert_response(alert)
+
+
+class AssignRequest(BaseModel):
+    user_id: uuid.UUID
+
+
+@router.post("/{alert_id}/assign", response_model=AlertResponse, summary="Assign alert to user")
+async def assign_alert(
+    request: Request,
+    alert_id: uuid.UUID,
+    payload: AssignRequest,
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AlertService(db)
+    try:
+        alert = await service.assign_alert(alert_id, payload.user_id)
+    except AlertError as exc:
+        raise _handle_alert_error(exc)
+    await AuditService(db).record(
+        action="alert.assign",
+        resource_type="alert",
+        resource_id=str(alert_id),
+        actor=current,
+        after={"assigned_to": str(payload.user_id)},
+        ip_address=client_ip(request),
+    )
+    await db.commit()
+    logger.info("Alert %s assigned to %s by %s", alert_id, payload.user_id, current.get("sub"))
+    return _to_alert_response(alert)
+
+
+@router.get("/stats/summary", response_model=dict, summary="Get alert statistics")
+async def alert_stats(
+    current: dict = Depends(require_officer_role),
+    db: AsyncSession = Depends(get_db),
+):
+    service = AlertService(db)
+    return await service.get_alert_stats()

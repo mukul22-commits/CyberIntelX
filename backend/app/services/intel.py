@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -291,34 +292,50 @@ async def _fetch_rss_live() -> list[dict]:
         logger.warning("feedparser not installed; RSS collector is unavailable")
         return []
 
-    items: list[dict] = []
-    for source_name, url in RSS_FEEDS:
-        feed = feedparser.parse(url)
-        for entry in feed.entries[:RSS_LIMIT_PER_FEED]:
-            title = getattr(entry, "title", "") or "Untitled"
-            link = getattr(entry, "link", "") or None
-            summary = getattr(entry, "summary", "") or ""
-            items.append(
-                {
-                    "source": source_name,
-                    "title": title,
-                    "link": link,
-                    "severity": IOCSeverity.LOW,
-                    "confidence": 0.4,
-                    "sentiment": "Neutral",
-                    "related_iocs": extract_iocs(summary),
-                    "raw_data": {"summary_excerpt": summary[:500]},
-                }
-            )
-    return items
+    def _parse_all() -> list[dict]:
+        parsed: list[dict] = []
+        for source_name, url in RSS_FEEDS:
+            feed = feedparser.parse(url)
+            for entry in feed.entries[:RSS_LIMIT_PER_FEED]:
+                title = getattr(entry, "title", "") or "Untitled"
+                link = getattr(entry, "link", "") or None
+                summary = getattr(entry, "summary", "") or ""
+                parsed.append(
+                    {
+                        "source": source_name,
+                        "title": title,
+                        "link": link,
+                        "severity": IOCSeverity.LOW,
+                        "confidence": 0.4,
+                        "sentiment": "Neutral",
+                        "related_iocs": extract_iocs(summary),
+                        "raw_data": {"summary_excerpt": summary[:500]},
+                    }
+                )
+        return parsed
+
+    # feedparser is synchronous/blocking: keep it off the event loop.
+    return await asyncio.to_thread(_parse_all)
 
 
-async def _fetch_nvd_live() -> list[dict]:
-    with urllib.request.urlopen(
-        urllib.request.Request(NVD_URL, headers={"User-Agent": "CyberIntelX/1.0"}), timeout=60
-    ) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return _normalize_nvd(data)
+async def _fetch_nvd_live() -> dict:
+    """Download the raw NVD payload.
+
+    Returns the *raw* JSON object; ``collect_nvd()`` applies
+    ``_normalize_nvd()`` exactly once. Previously this function returned an
+    already-normalized list, so ``collect_nvd()`` called ``_normalize_nvd()``
+    on a list and raised ``AttributeError: 'list' object has no attribute
+    'get'`` on every live run.
+    """
+
+    def _download() -> dict:
+        with urllib.request.urlopen(
+            urllib.request.Request(NVD_URL, headers={"User-Agent": "CyberIntelX/1.0"}),
+            timeout=60,
+        ) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    return await asyncio.to_thread(_download)
 
 
 async def _fetch_vt_live() -> dict:

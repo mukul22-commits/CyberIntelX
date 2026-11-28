@@ -13,6 +13,7 @@ from backend.app.api.v1.analytics import router as analytics_router
 from backend.app.api.v1.audit import router as audit_router
 from backend.app.api.v1.auth import router as auth_router
 from backend.app.api.v1.cases import router as cases_router
+from backend.app.api.v1.campaigns import router as campaigns_router
 from backend.app.api.v1.complaints import router as complaints_router
 from backend.app.api.v1.complaints_internal import router as complaints_internal_router
 from backend.app.api.v1.evidence import router as evidence_router
@@ -26,6 +27,7 @@ from backend.app.core.rate_limit import limiter
 from backend.app.core.request_id import RequestIDMiddleware
 from backend.app.core.security import SecurityHeadersMiddleware
 from backend.app.services.auth import AuthService
+from backend.app.services.rbac import seed_defaults
 from backend.app.db.session import async_session_factory
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -62,6 +64,7 @@ def create_app() -> FastAPI:
     api_router.include_router(audit_router, prefix="/audit", tags=["audit"])
     api_router.include_router(admin_users_router, prefix="/admin", tags=["admin-users"])
     api_router.include_router(cases_router, prefix="/cases", tags=["cases"])
+    api_router.include_router(campaigns_router, prefix="/campaigns", tags=["campaigns"])
     api_router.include_router(evidence_router, prefix="/evidence", tags=["evidence"])
     api_router.include_router(iocs_router, prefix="/iocs", tags=["iocs"])
     api_router.include_router(intel_router, prefix="/intel", tags=["intel"])
@@ -89,6 +92,14 @@ def create_app() -> FastAPI:
             await session.commit()
             if seeded:
                 logger.info("Seeded admin user: %s", seeded.email)
+            # Materialise RBAC roles/permissions (migration 015 only creates tables).
+            try:
+                stats = await seed_defaults(session)
+                await session.commit()
+                logger.info("RBAC seeded: %s", stats)
+            except Exception:
+                await session.rollback()
+                logger.exception("RBAC seeding failed (permission checks use the static matrix)")
 
     @app.on_event("shutdown")
     async def shutdown_event():

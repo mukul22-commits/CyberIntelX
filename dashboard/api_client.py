@@ -171,6 +171,51 @@ class CyberIntelXClient:
     def list_evidence(self, case_id: str) -> list[dict]:
         return self._get("/evidence/", params={"case_id": case_id})
 
+    def get_evidence(self, evidence_id: str) -> dict:
+        return self._get(f"/evidence/{evidence_id}")
+
+    def download_evidence(self, evidence_id: str) -> bytes:
+        """Download raw evidence file from the backend."""
+        url = f"{self.base_url}/evidence/{evidence_id}/download"
+        try:
+            resp = self.session.get(url, timeout=_DEFAULT_TIMEOUT, stream=True)
+        except requests.RequestException as exc:
+            raise APIError(0, f"Connection failed: {exc}") from exc
+        if resp.status_code == 401:
+            raise APIError(401, "Session expired")
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("detail", resp.text)
+            except Exception:
+                detail = resp.text
+            raise APIError(resp.status_code, detail)
+        return resp.content
+
+    def analyze_evidence(self, evidence_id: str) -> dict:
+        return self._post(f"/evidence/{evidence_id}/analyze")
+
+    # Chain of Custody
+    def get_custody_history(self, evidence_id: str) -> list[dict]:
+        return self._get(f"/evidence/{evidence_id}/custody")
+
+    def get_access_history(self, evidence_id: str) -> list[dict]:
+        return self._get(f"/evidence/{evidence_id}/access")
+
+    def transfer_evidence(self, evidence_id: str, to_user_id: str, reason: str | None = None) -> dict:
+        payload = {"to_user_id": to_user_id}
+        if reason:
+            payload["reason"] = reason
+        return self._post(f"/evidence/{evidence_id}/transfer", json=payload)
+
+    def confirm_transfer(self, evidence_id: str, custody_id: str) -> dict:
+        return self._post(f"/evidence/{evidence_id}/transfer/confirm", json={"custody_id": custody_id})
+
+    def seal_evidence(self, evidence_id: str, reason: str | None = None) -> dict:
+        payload = {}
+        if reason:
+            payload["reason"] = reason
+        return self._post(f"/evidence/{evidence_id}/seal", json=payload)
+
     # ------------------------------------------------------------------
     # IOCs
     # ------------------------------------------------------------------
@@ -191,6 +236,27 @@ class CyberIntelXClient:
     # ------------------------------------------------------------------
     def list_alerts(self, **params) -> list[dict]:
         return self._get("/alerts/", params=params)
+
+    def get_alert(self, alert_id: str) -> dict:
+        return self._get(f"/alerts/{alert_id}")
+
+    def acknowledge_alert(self, alert_id: str) -> dict:
+        return self._post(f"/alerts/{alert_id}/acknowledge")
+
+    def resolve_alert(self, alert_id: str) -> dict:
+        return self._post(f"/alerts/{alert_id}/resolve")
+
+    def dismiss_alert(self, alert_id: str, reason: str | None = None) -> dict:
+        payload = {}
+        if reason:
+            payload["reason"] = reason
+        return self._post(f"/alerts/{alert_id}/dismiss", json=payload)
+
+    def assign_alert(self, alert_id: str, user_id: str) -> dict:
+        return self._post(f"/alerts/{alert_id}/assign", json={"user_id": user_id})
+
+    def alert_stats(self) -> dict:
+        return self._get("/alerts/stats/summary")
 
     def list_alert_rules(self) -> list[dict]:
         return self._get("/alerts/rules")
@@ -311,6 +377,23 @@ def api_login(email: str, password: str) -> dict:
     st.session_state["refresh_token"] = data.get("refresh_token")
     st.session_state["api_client"] = client
     return data
+
+
+def api_mfa_verify(mfa_token: str, code: str) -> dict:
+    """Complete an MFA challenge and return {tokens, user}."""
+    import streamlit as st
+
+    client = CyberIntelXClient(
+        st.session_state.get("api_base_url", "http://localhost:8000/api/v1")
+    )
+    tokens = client._post("/auth/mfa/verify", json={"mfa_token": mfa_token, "code": code})
+    client.access_token = tokens.get("access_token")
+    if client.access_token:
+        client.session.headers["Authorization"] = f"Bearer {client.access_token}"
+    st.session_state["jwt_token"] = client.access_token
+    st.session_state["refresh_token"] = tokens.get("refresh_token")
+    st.session_state["api_client"] = client
+    return {"tokens": tokens, "user": client.get_me()}
 
 
 def is_api_available() -> bool:

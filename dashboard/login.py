@@ -85,16 +85,38 @@ def _api_login_form():
         else:
             try:
                 data = api_login(username, password)
-                user_info = data.get("user", {})
-                role = user_info.get("role", "officer")
+                if data.get("mfa_required"):
+                    st.session_state["mfa_token"] = data.get("mfa_token")
+                    st.info("Multi-factor authentication required. Enter your TOTP code below.")
+                    return
+                user_info = data.get("user") or {}
+                role = (user_info.get("role") or "officer").lower()
                 st.session_state["logged_in"] = True
                 st.session_state["username"] = user_info.get("email", username)
-                st.session_state["role"] = role.capitalize() if role else "Officer"
+                st.session_state["role"] = role.capitalize()
                 st.session_state.pop("page", None)
                 st.session_state.pop("api_checked", None)
                 st.rerun()
             except Exception as exc:
                 st.error(f"Login failed: {exc}")
+
+    mfa_token = st.session_state.get("mfa_token")
+    if mfa_token:
+        code = st.text_input("Authenticator code", max_chars=6, placeholder="123456")
+        if st.button("Verify code", width="stretch"):
+            try:
+                from dashboard.api_client import api_mfa_verify
+
+                result = api_mfa_verify(mfa_token, code.strip())
+                user_info = result.get("user") or {}
+                st.session_state["logged_in"] = True
+                st.session_state["username"] = user_info.get("email", "user")
+                st.session_state["role"] = (user_info.get("role") or "officer").capitalize()
+                st.session_state.pop("mfa_token", None)
+                st.session_state.pop("page", None)
+                st.rerun()
+            except Exception as exc:
+                st.error(f"MFA verification failed: {exc}")
 
 
 def _direct_login_form():

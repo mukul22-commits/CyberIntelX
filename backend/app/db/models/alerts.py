@@ -15,7 +15,7 @@ class AlertRule(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String(100), nullable=False, unique=True)
     description = Column(String(500), nullable=True)
-    severity = Column(Enum(IOCSeverity), nullable=False, default=IOCSeverity.MEDIUM)
+    severity = Column(Enum(IOCSeverity, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False, default=IOCSeverity.MEDIUM)
     trigger = Column(String(200), nullable=False)
     threshold = Column(Integer, nullable=False, default=1)
     window_minutes = Column(Integer, nullable=False, default=10)
@@ -32,13 +32,13 @@ class Alert(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     rule_id = Column(UUID(as_uuid=True), ForeignKey("alert_rules.id"), nullable=False, index=True)
-    severity = Column(Enum(IOCSeverity), nullable=False)
+    severity = Column(Enum(IOCSeverity, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False)
     title = Column(String(300), nullable=False)
     message = Column(String(1000), nullable=True)
     source_type = Column(String(50), nullable=True)
     source_id = Column(String(100), nullable=True)
     related_value = Column(String(512), nullable=True, index=True)
-    status = Column(Enum(AlertStatus), nullable=False, default=AlertStatus.NEW)
+    status = Column(Enum(AlertStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False, default=AlertStatus.NEW)
     channels = Column(JSONB, nullable=True)
     hit_count = Column(Integer, nullable=False, default=1)
     fingerprint = Column(String(64), nullable=False, unique=True, index=True)
@@ -46,6 +46,9 @@ class Alert(Base):
     seen_at = Column(DateTime(timezone=True), nullable=True)
     acknowledged_at = Column(DateTime(timezone=True), nullable=True)
     resolved_at = Column(DateTime(timezone=True), nullable=True)
+    dismissed_at = Column(DateTime(timezone=True), nullable=True)
+    case_id = Column(UUID(as_uuid=True), ForeignKey("cases.id"), nullable=True, index=True)
+    assigned_to = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True, index=True)
 
     __table_args__ = (
         Index("ix_alerts_status", "status"),

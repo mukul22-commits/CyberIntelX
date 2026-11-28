@@ -17,7 +17,7 @@ class EvidenceAccess(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     evidence_id = Column(UUID(as_uuid=True), ForeignKey("evidence.id"), nullable=False, index=True)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    action = Column(Enum(EvidenceAccessAction), nullable=False)
+    action = Column(Enum(EvidenceAccessAction, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False)
     result = Column(String(10), nullable=False)
     reason = Column(String(200), nullable=True)
     ip_address = Column(String(45), nullable=True)

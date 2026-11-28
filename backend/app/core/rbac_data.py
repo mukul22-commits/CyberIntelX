@@ -148,3 +148,20 @@ ROLE_DESCRIPTIONS: dict[str, str] = {
     "officer": "Basic case officer",
     "system_auditor": "Read-only audit and compliance",
 }
+
+# Roles whose permission set is a wildcard rather than an explicit list.
+WILDCARD_ROLES = {"admin"}
+
+
+def role_has_permission(role: str, resource: str, action: str) -> bool:
+    """Check a role against the static permission matrix.
+
+    Used by ``core.deps.require_permission`` for deterministic, DB-free
+    enforcement. Unknown roles are denied (fail-closed).
+    """
+    if role in WILDCARD_ROLES:
+        return True
+    permissions = DEFAULT_ROLES.get(role)
+    if permissions is None:
+        return False
+    return (resource, action) in permissions

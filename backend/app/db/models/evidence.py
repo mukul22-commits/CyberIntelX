@@ -23,9 +23,9 @@ class Evidence(Base):
     size_bytes = Column(BigInteger, nullable=False)
     sha256 = Column(String(64), nullable=False)
 
-    status = Column(Enum(EvidenceStatus), default=EvidenceStatus.UPLOADED, nullable=False)
-    custody_status = Column(Enum(CustodyStatus), default=CustodyStatus.IN_CUSTODY, nullable=False)
-    category = Column(Enum(EvidenceCategory), default=EvidenceCategory.OTHER, nullable=False)
+    status = Column(Enum(EvidenceStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=EvidenceStatus.UPLOADED, nullable=False)
+    custody_status = Column(Enum(CustodyStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=CustodyStatus.IN_CUSTODY, nullable=False)
+    category = Column(Enum(EvidenceCategory, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=EvidenceCategory.OTHER, nullable=False)
     source_device = Column(String(200), nullable=True)
     collector_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     collected_at = Column(DateTime(timezone=True), nullable=True)

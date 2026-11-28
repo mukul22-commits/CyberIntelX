@@ -9,8 +9,12 @@ async def test_security_headers_present(client: AsyncClient):
     assert resp.status_code == 200
     assert resp.headers.get("x-content-type-options") == "nosniff"
     assert resp.headers.get("x-frame-options") == "DENY"
-    assert resp.headers.get("referrer-policy") == "no-referrer"
+    assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
     assert resp.headers.get("content-security-policy") is not None
+    assert "nonce-" in resp.headers.get("content-security-policy", "")
+    assert resp.headers.get("permissions-policy") is not None
+    assert resp.headers.get("cross-origin-opener-policy") == "same-origin"
+    assert resp.headers.get("cross-origin-resource-policy") == "same-origin"
 
 
 @pytest.mark.asyncio

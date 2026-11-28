@@ -7,6 +7,7 @@ _test_dir = tempfile.mkdtemp(prefix="cix_testdb_")
 _TEST_DB_PATH = _test_dir.replace(chr(92), "/")
 
 os.environ.setdefault("ENV", "test")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing-only-32chars-minimum")
 os.environ.setdefault("AUTH_RATE_LIMIT", "100000/minute")
 os.environ.setdefault("PUBLIC_RATE_LIMIT", "100000/minute")
 os.environ.setdefault("OFFICER_RATE_LIMIT", "100000/minute")

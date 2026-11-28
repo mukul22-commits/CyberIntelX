@@ -202,6 +202,13 @@ class AlertService:
 
     async def mark_status(self, alert_id: uuid.UUID, new_status: AlertStatus) -> Alert:
         alert = await self.get_alert(alert_id)
+
+        # Prevent invalid transitions
+        if alert.status == AlertStatus.DISMISSED:
+            raise AlertError("Cannot change status of a dismissed alert")
+        if alert.status == AlertStatus.RESOLVED and new_status != AlertStatus.RESOLVED:
+            raise AlertError("Cannot change status of a resolved alert")
+
         now = datetime.now(timezone.utc)
         alert.status = new_status
         if new_status == AlertStatus.SEEN and alert.seen_at is None:
@@ -210,7 +217,31 @@ class AlertService:
             alert.acknowledged_at = now
         elif new_status == AlertStatus.RESOLVED and alert.resolved_at is None:
             alert.resolved_at = now
+        elif new_status == AlertStatus.DISMISSED and alert.dismissed_at is None:
+            alert.dismissed_at = now
         return alert
+
+    async def assign_alert(self, alert_id: uuid.UUID, user_id: uuid.UUID) -> Alert:
+        """Assign alert to a user."""
+        alert = await self.get_alert(alert_id)
+        alert.assigned_to = user_id
+        return alert
+
+    async def get_alert_stats(self) -> dict:
+        """Get alert statistics."""
+        from sqlalchemy import func
+        total = await self.db.execute(select(func.count()).select_from(Alert))
+        by_status = await self.db.execute(
+            select(Alert.status, func.count()).group_by(Alert.status)
+        )
+        by_severity = await self.db.execute(
+            select(Alert.severity, func.count()).group_by(Alert.severity)
+        )
+        return {
+            "total": total.scalar() or 0,
+            "by_status": {k.value if hasattr(k, 'value') else str(k): v for k, v in by_status.all()},
+            "by_severity": {k.value if hasattr(k, 'value') else str(k): v for k, v in by_severity.all()},
+        }
 
     def _matches(self, trigger: str, payload: dict) -> bool:
         match = TRIGGER_RE.match(trigger.strip())

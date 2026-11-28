@@ -26,9 +26,9 @@ class Case(Base):
     title = Column(String(300), nullable=False)
     description = Column(Text, nullable=False)
 
-    category = Column(Enum(ComplaintCategory), nullable=False)
-    priority = Column(Enum(CasePriority), default=CasePriority.MEDIUM, nullable=False)
-    status = Column(Enum(CaseStatus), default=CaseStatus.OPEN, nullable=False)
+    category = Column(Enum(ComplaintCategory, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False)
+    priority = Column(Enum(CasePriority, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=CasePriority.MEDIUM, nullable=False)
+    status = Column(Enum(CaseStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=CaseStatus.OPEN, nullable=False)
     status_changed_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     source_complaint_id = Column(UUID(as_uuid=True), ForeignKey("complaints.id"), nullable=True)
@@ -54,8 +54,8 @@ class CaseStatusHistory(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     case_id = Column(UUID(as_uuid=True), ForeignKey("cases.id"), nullable=False)
-    old_status = Column(Enum(CaseStatus), nullable=True)
-    new_status = Column(Enum(CaseStatus), nullable=False)
+    old_status = Column(Enum(CaseStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=True)
+    new_status = Column(Enum(CaseStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False)
     actor = Column(UUID(as_uuid=True), nullable=False)
     note = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))

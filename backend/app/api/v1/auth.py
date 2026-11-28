@@ -3,7 +3,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import require_authenticated
@@ -18,28 +18,12 @@ router = APIRouter()
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=1, max_length=200)
 
 
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(..., min_length=20, max_length=500)
-
-
-class LoginResponse(BaseModel):
-    access_token: Optional[str] = None
-    refresh_token: Optional[str] = None
-    token_type: str = "bearer"
-    expires_in: Optional[int] = None
-    mfa_required: bool = False
-    mfa_token: Optional[str] = None
-
-
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str = "bearer"
-    expires_in: int
 
 
 class UserResponse(BaseModel):
@@ -51,6 +35,25 @@ class UserResponse(BaseModel):
     designation: Optional[str] = None
     phone: Optional[str] = None
     mfa_enabled: bool = False
+
+
+class LoginResponse(BaseModel):
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None
+    token_type: str = "bearer"
+    expires_in: Optional[int] = None
+    mfa_required: bool = False
+    mfa_token: Optional[str] = None
+    # Included so first-party clients (Streamlit API mode) can read the
+    # authenticated user's role without a second round-trip.
+    user: Optional[UserResponse] = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int
 
 
 class LogoutRequest(BaseModel):
@@ -138,7 +141,19 @@ async def login(
     await db.commit()
 
     logger.info("Login successful: %s (%s)", user.email, user.role.value)
-    return LoginResponse(**tokens)
+    return LoginResponse(
+        **tokens,
+        user=UserResponse(
+            id=str(user.id),
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role.value,
+            is_active=user.is_active,
+            designation=user.designation,
+            phone=user.phone,
+            mfa_enabled=False,
+        ),
+    )
 
 
 @router.post(

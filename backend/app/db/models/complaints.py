@@ -25,7 +25,7 @@ class Complaint(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     reference_number = Column(String(20), unique=True, nullable=False, index=True)
 
-    category = Column(Enum(ComplaintCategory), nullable=False)
+    category = Column(Enum(ComplaintCategory, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False)
     subcategory = Column(String(100), nullable=True)
     description = Column(Text, nullable=False)
 
@@ -40,7 +40,7 @@ class Complaint(Base):
     suspected_channel = Column(String(100), nullable=True)
     evidence_files = Column(JSONB, default=list)
 
-    status = Column(Enum(ComplaintStatus), default=ComplaintStatus.SUBMITTED, nullable=False)
+    status = Column(Enum(ComplaintStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=ComplaintStatus.SUBMITTED, nullable=False)
     status_changed_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     notification_in_app = Column(Boolean, default=True, nullable=False)

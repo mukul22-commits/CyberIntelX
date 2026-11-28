@@ -14,6 +14,9 @@ direct SQLite access to the FastAPI backend API.
 | Logout | `logout.py` | `/auth/logout` | **Done** |
 | Officer Management | `officer_management.py` | `/admin/users`, `/cases/officers` | **Done (Wave 2)** |
 | Officer Portal | `officer_portal.py` | `/complaints/`, `/complaints/{id}/status`, `/complaints/{id}/notes`, `/complaints/{id}/evidence` | **Done (Wave 2)** |
+| Chain of Custody | `chain_of_custody_dashboard.py` | `/cases/`, `/evidence/`, `/evidence/{id}/custody`, `/evidence/{id}/access` | **Done (Wave 3)** |
+| Alert Center | `alert_center.py` | `/alerts/`, `/alerts/stats/summary`, `/alerts/{id}/acknowledge`, `/alerts/{id}/resolve`, `/alerts/{id}/dismiss` | **Done (Wave 3)** |
+| Alert Engine | `alert_engine_dashboard.py` | `/alerts/`, `/alerts/stats/summary` | **Done (Wave 3)** |
 
 ### Not Yet Migrated (still direct SQLite)
 

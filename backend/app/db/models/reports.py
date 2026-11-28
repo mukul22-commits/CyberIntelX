@@ -6,7 +6,7 @@ from sqlalchemy.orm import relationship
 
 from backend.app.db.session import Base
 from backend.app.db.types import JSONB, UUID
-from backend.app.models.enums import ReportStatus
+from backend.app.models.enums import ReportFormat, ReportStatus
 
 
 class Report(Base):
@@ -14,8 +14,8 @@ class Report(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     report_type = Column(String(50), nullable=False, index=True)
-    format = Column(String(10), nullable=False, default="csv")
-    status = Column(Enum(ReportStatus), default=ReportStatus.PENDING, nullable=False)
+    format = Column(Enum(ReportFormat, native_enum=False, values_callable=lambda x: [e.value for e in x]), nullable=False, default=ReportFormat.CSV)
+    status = Column(Enum(ReportStatus, native_enum=False, values_callable=lambda x: [e.value for e in x]), default=ReportStatus.PENDING, nullable=False)
     params = Column(JSONB, nullable=True)
     file_path = Column(String(500), nullable=True)
     row_count = Column(Integer, nullable=True)
