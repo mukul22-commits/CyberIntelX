@@ -90,7 +90,7 @@ export default function Login() {
           ) : (
             <label className="login-field">
               <span>Authentication code</span>
-              <input className="mfa-input" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} required pattern="\\d{6}" maxLength={6} autoComplete="one-time-code" inputMode="numeric" placeholder="000000" />
+              <input className="mfa-input" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} required pattern="\d{6}" maxLength={6} autoComplete="one-time-code" inputMode="numeric" placeholder="000000" />
             </label>
           )}
 
