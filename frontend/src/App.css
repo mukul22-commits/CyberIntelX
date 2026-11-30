@@ -102,6 +102,16 @@ h3 {
   gap: 12px;
 }
 
+.login-card h1 {
+  color: #f0f6fc;
+  font-size: 2.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  text-align: center;
+  margin: 0 0 8px;
+  text-shadow: 0 0 24px rgba(88, 166, 255, 0.12);
+}
+
 label {
   display: flex;
   flex-direction: column;
